@@ -462,7 +462,6 @@ private:
     std::string lanterna_last_pushed_app_id;
     LanternaController* lanterna_controller = nullptr;
     LanternaToast* lanterna_toast = nullptr;
-    QDialog* lanterna_signin_dialog = nullptr;
     LanternaAccountDialog* lanterna_account_dialog_instance = nullptr;
     QString pending_chat_invite_room_id;
     // The room itself lives in this persistent floating overlay (not tied to any
@@ -523,8 +522,9 @@ private:
         bool backup_made = false;
         std::filesystem::path backup_path;
     };
-    SsbuModInstallOutcome InstallSsbuSkylineModsBlocking(u64 program_id);
-    void RunSsbuSkylineModsInstallWithProgress(u64 program_id);
+    SsbuModInstallOutcome InstallSsbuSkylineModsBlocking(u64 program_id, bool keep_other_mods);
+    void RunSsbuSkylineModsInstallWithProgress(u64 program_id, const QStringList& other_mods,
+                                               bool keep_other_mods);
 
     struct Mk8dCountryFlagOutcome {
         bool success = false;

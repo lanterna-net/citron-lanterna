@@ -502,7 +502,20 @@ LoginResult SignInWithPassword(const std::string& email, const std::string& pass
         return out;
     }
     if (result->status != 200) {
-        out.error = ErrorFrom(result->body, "Sign-in failed.");
+        // The server explains itself in French.
+        switch (result->status) {
+        case 401:
+            out.error = "Wrong e-mail or password.";
+            break;
+        case 403:
+            out.error = "This account can't sign in right now. Ask for help on Discord.";
+            break;
+        case 429:
+            out.error = "Too many attempts. Wait a few minutes and try again.";
+            break;
+        default:
+            out.error = fmt::format("The server could not sign you in (error {}).", result->status);
+        }
         LOG_ERROR(WebService, "SignInWithPassword: HTTP {}", result->status);
         return out;
     }

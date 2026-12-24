@@ -2125,57 +2125,6 @@ void GMainWindow::ConnectMenuEvents() {
         ui->action_Lanterna_Sign_In->setEnabled(true);
         ui->action_Lanterna_Sign_Out->setEnabled(false);
     });
-    // xdg-open/QDesktopServices::openUrl can both report success without a browser window ever
-    // appearing (broken default-browser handoff, remoting failures, etc). Give the user a manual
-    // fallback instead of leaving them stuck on a status bar message that vanishes in 8 seconds.
-    connect(lanterna_controller, &LanternaController::SignInUrlReady, this, [this](QString url) {
-        if (!lanterna_signin_dialog) {
-            lanterna_signin_dialog = new QDialog(this);
-            lanterna_signin_dialog->setWindowTitle(tr("Sign in to Lanterna"));
-            auto* layout = new QVBoxLayout(lanterna_signin_dialog);
-            auto* label = new QLabel(tr("Finish signing in in your browser, then come back here.\n"
-                                        "If nothing opened, copy this link into any browser:"));
-            label->setWordWrap(true);
-            auto* url_field = new QLineEdit;
-            url_field->setReadOnly(true);
-            url_field->setObjectName(QStringLiteral("lanterna_signin_url"));
-            auto* button_row = new QHBoxLayout;
-            auto* copy_button = new QPushButton(tr("Copy Link"));
-            auto* open_button = new QPushButton(tr("Open in Browser"));
-            auto* close_button = new QPushButton(tr("Close"));
-            button_row->addWidget(copy_button);
-            button_row->addWidget(open_button);
-            button_row->addStretch(1);
-            button_row->addWidget(close_button);
-            layout->addWidget(label);
-            layout->addWidget(url_field);
-            layout->addLayout(button_row);
-            connect(copy_button, &QPushButton::clicked, lanterna_signin_dialog, [url_field] {
-                QGuiApplication::clipboard()->setText(url_field->text());
-            });
-            connect(open_button, &QPushButton::clicked, lanterna_signin_dialog, [url_field] {
-                QDesktopServices::openUrl(QUrl(url_field->text()));
-            });
-            connect(close_button, &QPushButton::clicked, lanterna_signin_dialog, &QDialog::close);
-            lanterna_signin_dialog->setAttribute(Qt::WA_DeleteOnClose);
-            connect(lanterna_signin_dialog, &QObject::destroyed, this,
-                    [this] { lanterna_signin_dialog = nullptr; });
-        }
-        auto* url_field = lanterna_signin_dialog->findChild<QLineEdit*>(
-            QStringLiteral("lanterna_signin_url"));
-        if (url_field) {
-            url_field->setText(url);
-            url_field->selectAll();
-        }
-        lanterna_signin_dialog->show();
-        lanterna_signin_dialog->raise();
-        lanterna_signin_dialog->activateWindow();
-    });
-    connect(lanterna_controller, &LanternaController::SignInFinished, this, [this] {
-        if (lanterna_signin_dialog) {
-            lanterna_signin_dialog->close();
-        }
-    });
     connect(lanterna_controller, &LanternaController::StatusChanged, this,
             [this](const QString& message) {
                 if (!message.isEmpty()) {
@@ -7834,7 +7783,8 @@ void GMainWindow::LanternaByamlDownloadFromMenu(u64 title_id) {
 #endif
 }
 
-GMainWindow::SsbuModInstallOutcome GMainWindow::InstallSsbuSkylineModsBlocking(u64 program_id) {
+GMainWindow::SsbuModInstallOutcome GMainWindow::InstallSsbuSkylineModsBlocking(
+    u64 program_id, bool keep_other_mods) {
     SsbuModInstallOutcome outcome{};
 #ifdef ENABLE_WEB_SERVICE
     const auto sdmc_root = Common::FS::GetCitronPath(Common::FS::CitronPath::SDMCDir);
@@ -7843,24 +7793,33 @@ GMainWindow::SsbuModInstallOutcome GMainWindow::InstallSsbuSkylineModsBlocking(u
     const auto skyline_dir = title_dir / "romfs" / "skyline";
     const auto plugins_dir = skyline_dir / "plugins";
 
+    // Download first: without a connection, the player's folder stays as it is.
+    const auto results = WebService::SkylineMods::FetchAllSkylineModAssets();
+    const bool any_download = std::any_of(results.begin(), results.end(),
+                                          [](const auto& result) { return result.success; });
+
     std::error_code ec;
-    if (std::filesystem::exists(skyline_dir, ec) &&
+    if (any_download && std::filesystem::exists(skyline_dir, ec) &&
         !std::filesystem::is_empty(skyline_dir, ec)) {
         const auto backup_path = skyline_dir.parent_path() /
                                  fmt::format("skyline.backup_{}",
                                              static_cast<s64>(std::time(nullptr)));
-        std::filesystem::rename(skyline_dir, backup_path, ec);
-        if (ec) {
+        if (!keep_other_mods) {
+            std::filesystem::rename(skyline_dir, backup_path, ec);
+        }
+        if (keep_other_mods || ec) {
             ec.clear();
             std::filesystem::copy(skyline_dir, backup_path,
                                   std::filesystem::copy_options::recursive, ec);
-            if (!ec) {
+            if (!ec && !keep_other_mods) {
                 std::filesystem::remove_all(skyline_dir, ec);
             }
         }
         if (!ec) {
             outcome.backup_made = true;
             outcome.backup_path = backup_path;
+            // The overclock of Online Deluxe 1.x, which 2.0.0 asks to remove.
+            std::filesystem::remove(plugins_dir / "libnx_over.nro", ec);
         } else {
             LOG_ERROR(Frontend,
                       "SSBU mod install: failed to back up existing skyline folder ({}): {}",
@@ -7870,7 +7829,6 @@ GMainWindow::SsbuModInstallOutcome GMainWindow::InstallSsbuSkylineModsBlocking(u
 
     std::filesystem::create_directories(plugins_dir, ec);
 
-    const auto results = WebService::SkylineMods::FetchAllSkylineModAssets();
     const auto cache_dir = Common::FS::GetCitronPath(Common::FS::CitronPath::CacheDir);
 
     for (const auto& result : results) {
@@ -7960,7 +7918,9 @@ GMainWindow::SsbuModInstallOutcome GMainWindow::InstallSsbuSkylineModsBlocking(u
     return outcome;
 }
 
-void GMainWindow::RunSsbuSkylineModsInstallWithProgress(u64 program_id) {
+void GMainWindow::RunSsbuSkylineModsInstallWithProgress(u64 program_id,
+                                                        const QStringList& other_mods,
+                                                        bool keep_other_mods) {
 #ifdef ENABLE_WEB_SERVICE
     QProgressDialog progress(tr("Installing Skyline mods for Super Smash Bros. Ultimate..."),
                              QString{}, 0, 0, this);
@@ -7969,7 +7929,9 @@ void GMainWindow::RunSsbuSkylineModsInstallWithProgress(u64 program_id) {
     progress.show();
 
     auto future = QtConcurrent::run(
-        [this, program_id] { return InstallSsbuSkylineModsBlocking(program_id); });
+        [this, program_id, keep_other_mods] {
+            return InstallSsbuSkylineModsBlocking(program_id, keep_other_mods);
+        });
     while (!future.isFinished()) {
         QCoreApplication::processEvents();
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -7994,8 +7956,15 @@ void GMainWindow::RunSsbuSkylineModsInstallWithProgress(u64 program_id) {
             summary += QStringLiteral("<br>• %1: %2").arg(name_html, reason);
         }
     }
+    if (outcome.backup_made && !other_mods.isEmpty()) {
+        summary += (keep_other_mods ? tr("<br><br>Still enabled, together with Online Deluxe:")
+                                    : tr("<br><br><b>Turned off</b> and moved to the backup:")) +
+                   QStringLiteral("<br>• ") +
+                   other_mods.join(QStringLiteral("\n")).toHtmlEscaped().replace(
+                       QLatin1Char('\n'), QStringLiteral("<br>• "));
+    }
     if (outcome.backup_made) {
-        summary += tr("<br><br>Your previous skyline folder was backed up to:<br>%1")
+        summary += tr("<br><br>Backup of your previous plugins:<br>%1")
                       .arg(QString::fromStdString(outcome.backup_path.string()).toHtmlEscaped());
     }
 
@@ -8015,17 +7984,52 @@ void GMainWindow::InstallSsbuSkylineMods(u64 program_id) {
     if (!WebService::SkylineMods::IsSsbuTitleId(program_id)) {
         return;
     }
-    if (!question(this, tr("Install Skyline Mods"),
-                 tr("This will download the latest Skyline mod plugins for Super Smash Bros. "
-                    "Ultimate Online Deluxe and replace the contents of this game's "
-                    "romfs/skyline folder on the SD card.\n\n"
-                    "Any existing skyline folder will be backed up (renamed with a timestamp) "
-                    "before anything is replaced.\n\n"
-                    "Continue?"),
-                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No)) {
+    const auto plugins_dir = Common::FS::GetCitronPath(Common::FS::CitronPath::SDMCDir) /
+                             "atmosphere" / "contents" / fmt::format("{:016X}", program_id) /
+                             "romfs" / "skyline" / "plugins";
+    QStringList other_mods;
+    for (const QString& name : QDir(QString::fromStdString(Common::FS::PathToUTF8String(plugins_dir)))
+                                   .entryList({QStringLiteral("*.nro")}, QDir::Files)) {
+        if (!WebService::SkylineMods::IsOnlineDeluxePlugin(name.toStdString())) {
+            other_mods << name;
+        }
+    }
+
+    QMessageBox box(this);
+    box.setIcon(QMessageBox::Question);
+    box.setWindowTitle(tr("Install Skyline Mods"));
+    box.setTextFormat(Qt::PlainText);
+    QPushButton* keep = nullptr;
+    if (other_mods.isEmpty()) {
+        box.setText(tr("Install the latest SSBU Online Deluxe and everything it needs?"));
+        box.setInformativeText(tr("Your current plugins, if any, are saved in a backup first."));
+        box.addButton(tr("Install"), QMessageBox::AcceptRole);
+    } else {
+        constexpr qsizetype max_shown = 10;
+        QString list = QStringList(other_mods.mid(0, max_shown)).join(QStringLiteral("\n• "));
+        if (other_mods.size() > max_shown) {
+            list += tr("\n…and %1 more").arg(other_mods.size() - max_shown);
+        }
+        box.setText(tr("You have other Smash mods that are not part of SSBU Online Deluxe:"
+                       "\n\n• %1\n\nWhat should happen to them?")
+                        .arg(list));
+        box.setInformativeText(
+            tr("Keep: they stay enabled together with Online Deluxe. If Smash crashes, run this "
+               "again and choose the backup.\n\n"
+               "Move to a backup: they are TURNED OFF until you put them back yourself. Nothing is "
+               "deleted."));
+        keep = box.addButton(tr("Keep my mods"), QMessageBox::AcceptRole);
+        box.addButton(tr("Move to a backup"), QMessageBox::AcceptRole);
+        box.setDefaultButton(keep);
+    }
+    auto* cancel = box.addButton(QMessageBox::Cancel);
+    box.setEscapeButton(cancel);
+    box.exec();
+    if (box.clickedButton() == nullptr || box.clickedButton() == cancel) {
         return;
     }
-    RunSsbuSkylineModsInstallWithProgress(program_id);
+    RunSsbuSkylineModsInstallWithProgress(program_id, other_mods,
+                                          keep != nullptr && box.clickedButton() == keep);
 #else
     (void)program_id;
 #endif

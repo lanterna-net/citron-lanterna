@@ -5,6 +5,7 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common/common_types.h"
@@ -19,6 +20,22 @@ constexpr std::array<u64, 1> SSBU_TITLE_IDS{
 constexpr bool IsSsbuTitleId(u64 program_id) {
     for (const u64 id : SSBU_TITLE_IDS) {
         if (id == program_id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Every plugin that Online Deluxe brings, or that this installer removes; anything else in the
+// plugins folder is a mod the player added.
+constexpr bool IsOnlineDeluxePlugin(std::string_view file_name) {
+    constexpr std::array<std::string_view, 9> plugins{
+        "libarcropolis.nro",       "libimgui_smash.nro",       "libnro_hook.nro",
+        "libnx_over.nro",          "libsmashline_plugin.nro",  "libssbu_oc_bridge.nro",
+        "libssbu_online_deluxe.nro", "libssbu_pia_manager.nro", "libssbusync.nro",
+    };
+    for (const auto plugin : plugins) {
+        if (plugin == file_name) {
             return true;
         }
     }

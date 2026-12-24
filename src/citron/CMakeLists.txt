@@ -299,6 +299,8 @@ add_executable(citron
     nzp_online_count.h
     lanterna_save_sync.cpp
     lanterna_save_sync.h
+    lanterna_signin_dialog.cpp
+    lanterna_signin_dialog.h
     lanterna_toast.cpp
     lanterna_toast.h
     precompiled_headers.h

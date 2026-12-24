@@ -10,8 +10,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QImage>
-#include <QInputDialog>
-#include <QLineEdit>
 #include <QJsonObject>
 #include <QPointer>
 #include <QProcess>
@@ -196,26 +194,24 @@ std::string LanternaController::GetLocalAppId() const {
 
 void LanternaController::SignIn() {
 #ifdef ENABLE_WEB_SERVICE
-    // Lanterna: native e-mail + password sign-in. Our server's certificate comes from a private CA
-    // that only Citron trusts, so a browser could not open the sign-in page without a warning.
-    bool ok = false;
-    const QString email =
-        QInputDialog::getText(nullptr, tr("Lanterna sign-in"), tr("E-mail:"), QLineEdit::Normal,
-                              QString(), &ok)
-            .trimmed();
-    if (!ok || email.isEmpty()) {
-        emit SignInFinished();
+    // Lanterna: native e-mail + password sign-in, without a browser.
+    if (signin_dialog) {
+        signin_dialog->raise();
+        signin_dialog->activateWindow();
         return;
     }
-    const QString password = QInputDialog::getText(nullptr, tr("Lanterna sign-in"),
-                                                   tr("Password:"), QLineEdit::Password, QString(),
-                                                   &ok);
-    if (!ok || password.isEmpty()) {
-        emit SignInFinished();
-        return;
-    }
-    emit StatusChanged(tr("Signing in..."));
+    signin_dialog = new LanternaSignInDialog(main_window);
+    signin_dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(signin_dialog.data(), &LanternaSignInDialog::SignInRequested, this,
+            &LanternaController::SendSignIn);
+    signin_dialog->open();
+#else
+    emit StatusChanged(tr("This build has no web services support."));
+#endif
+}
 
+void LanternaController::SendSignIn(const QString& email, const QString& password) {
+#ifdef ENABLE_WEB_SERVICE
     QPointer<LanternaController> self(this);
     std::thread{[this, self, login = email.toStdString(), pass = password.toStdString()] {
         auto login_result = WebService::LanternaApi::SignInWithPassword(login, pass);
@@ -226,12 +222,11 @@ void LanternaController::SignIn() {
         QMetaObject::invokeMethod(
             this,
             [this, self, result = std::move(login_result)] {
-                if (!self) {
+                if (!self || !signin_dialog) { // closing the window cancels the sign-in
                     return;
                 }
                 if (!result.ok) {
-                    emit StatusChanged(QString::fromStdString(result.error));
-                    emit SignInFinished();
+                    signin_dialog->ShowError(QString::fromStdString(result.error));
                     return;
                 }
 
@@ -242,14 +237,15 @@ void LanternaController::SignIn() {
                 Common::LanternaFriends::SetLocalStatus(Common::LanternaFriends::PresenceOnline);
                 first_poll = true;
                 emit AccountLinked();
-                emit SignInFinished();
+                signin_dialog->ShowSignedIn(QString::fromStdString(result.username));
                 RefreshFriendCache();
                 EnsureChatConnected();
             },
             Qt::QueuedConnection);
     }}.detach();
 #else
-    emit StatusChanged(tr("This build has no web services support."));
+    (void)email;
+    (void)password;
 #endif
 }
 

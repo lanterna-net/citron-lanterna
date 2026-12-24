@@ -8,9 +8,11 @@
 #include <string>
 #include <QJsonObject>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QTimer>
 
+#include "citron/lanterna_signin_dialog.h"
 #include "common/common_types.h"
 
 namespace Core {
@@ -74,10 +76,6 @@ signals:
     void FriendRequestSent(QString friend_code);
     void StatusChanged(QString message);
     void QuickStartRequested(u64 title_id);
-    // Fired once the OAuth URL is known, whether or not the OS actually opened a visible
-    // browser window for it (xdg-open/openUrl can both report success with nothing appearing).
-    void SignInUrlReady(QString url);
-    void SignInFinished();
 
     // Chat notifications -- mirror the FriendRequest* pair above so main.cpp can route them
     // to the same shared LanternaToast the same way.
@@ -91,6 +89,7 @@ signals:
     void ChatRawMessage(QJsonObject obj);
 
 private:
+    void SendSignIn(const QString& email, const QString& password);
     void ApplyProfileName(const std::string& name);
     // Forces the active Switch profile's picture to match the linked Lanterna account's
     // avatar, mirroring ApplyProfileName's username sync. Fetches async since it needs a
@@ -102,6 +101,7 @@ private:
     Core::System& system;
     QWidget* main_window;
     QTimer friend_poll_timer;
+    QPointer<LanternaSignInDialog> signin_dialog;
     std::map<u64, s32> last_known_status;
     std::map<u64, int> offline_streak; // consecutive polls seen offline, not yet confirmed
     std::set<u64> last_known_requests;

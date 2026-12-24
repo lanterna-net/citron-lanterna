@@ -29,21 +29,22 @@ online contra Switch reales:
 4. **Crea tu cuenta** en <https://57.156.67.83/>, desde la misma conexión en la que vas a jugar.
    - Pon el código de invitación, un nombre de usuario, tu correo y una contraseña. No se envía
      ningún correo.
-   - Al crearla, tu IP queda autorizada: el servidor solo deja entrar a las IP autorizadas.
-   - Si mañana tu IP cambia (al reiniciar el router, por ejemplo), entra en la misma página y usa
-     **"Ya tengo cuenta: autorizar mi IP"**.
-5. Menú **Lanterna → Sign In**: escribe el **correo** y la **contraseña** de tu cuenta. Si sale tu
-   nombre de usuario, ya está.
+5. Menú **Lanterna → Sign In**: escribe el **correo** y la **contraseña** de tu cuenta. Cuando el
+   farol se encienda y te salude por tu nombre, ya está.
 6. Abre el juego y entra en el modo online:
    - **SSBU**: En línea → Arenas.
    - **MK8D**: Juego en línea.
 
 ## Si algo falla
 
-- **"Could not reach the Lanterna account server"**: tu IP no está autorizada (usa "autorizar mi IP"
-  en <https://57.156.67.83/>) o el servidor está apagado (si la página tampoco abre, avísale a Sagaz).
-- **"Identifiants incorrects."**: el correo o la contraseña están mal. El servidor responde en
-  francés.
+- **"Could not reach the Lanterna account server"**: no hay conexión o el servidor está apagado (si
+  <https://57.156.67.83/> tampoco abre, avísale a Sagaz).
+- **"Wrong e-mail or password"**: el correo o la contraseña están mal. Va el correo, no el nombre de
+  usuario.
+- **Smash se cierra después de instalar Online Deluxe junto con tus otros mods**: vuelve a instalarlo
+  y elige **Move to a backup**.
+- **Los controles responden tarde**: en **Emulation → Configure → Graphics**, deja **VSync Mode** en
+  **Mailbox** (viene así de fábrica).
 - Para pedir ayuda, manda el archivo de log: `user\log\citron_log.txt`.
 
 ## Qué cambia en esta versión
