@@ -23,6 +23,7 @@
 #include "core/file_sys/content_archive.h"
 #include "core/file_sys/control_metadata.h"
 #include "core/file_sys/ips_layer.h"
+#include "core/file_sys/online_deluxe.h"
 #include "core/file_sys/patch_manager.h"
 #include "core/file_sys/registered_cache.h"
 #include "core/file_sys/romfs.h"
@@ -646,6 +647,11 @@ static void ApplyLayeredFS(VirtualFile& romfs, u64 title_id, ContentRecordType t
 
     if (layers.empty() && layers_ext.empty()) {
         return;
+    }
+    if (title_id == OnlineDeluxe::SSBU_TITLE_ID && type == ContentRecordType::Program) {
+        if (auto adapted = OnlineDeluxe::MakeLayer(layers)) {
+            layers.insert(layers.begin(), std::move(adapted)); // the first one wins
+        }
     }
     auto extracted = ExtractRomFS(romfs);
     if (extracted == nullptr) {
