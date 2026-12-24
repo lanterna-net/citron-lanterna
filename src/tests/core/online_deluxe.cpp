@@ -23,19 +23,19 @@ TEST_CASE("OnlineDeluxe::SwapServer", "[core]") {
     put_server(0xA0, 9, 8);
     put_server(0x1A0, 8, 0); // past the code: data, never touched
 
-    // Two places: another version, nothing is changed.
-    auto original = nro;
-    REQUIRE(!SwapServer(nro, KNOWN_SERVER, lanterna));
-    REQUIRE(nro == original);
-
     put_server(0x178, 10, 0);
-    original = nro;
+    auto original = nro;
     REQUIRE(SwapServer(nro, KNOWN_SERVER, lanterna));
     u32 first;
     std::memcpy(&first, &nro[0x80], 4);
     REQUIRE(first == 0x52938728U);
     REQUIRE(std::memcmp(&nro[0x180], &original[0x180], 0x80) == 0);
     REQUIRE(SwapServer(nro, lanterna, KNOWN_SERVER));
+    REQUIRE(nro == original);
+
+    put_server(0xC0, 3, 28); // one place is written another way: nothing at all
+    original = nro;
+    REQUIRE(!SwapServer(nro, KNOWN_SERVER, lanterna));
     REQUIRE(nro == original);
 
     nro.resize(0x100);

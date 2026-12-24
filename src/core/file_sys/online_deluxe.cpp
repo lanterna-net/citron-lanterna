@@ -35,15 +35,17 @@ bool SwapServer(std::vector<u8>& nro, const std::array<u8, 4>& from, const std::
         if (load(i) != (movk(from) | reg)) {
             continue;
         }
-        for (std::size_t back = 4; back <= 24 && back <= i; back += 4) {
-            if (load(i - back) == (movz(from) | reg)) {
-                changes.emplace_back(i - back, movz(to) | reg);
-                changes.emplace_back(i, movk(to) | reg);
-                break;
-            }
+        std::size_t back = 4;
+        while (back <= 24 && back <= i && load(i - back) != (movz(from) | reg)) {
+            back += 4;
         }
+        if (back > 24 || back > i) {
+            return false;
+        }
+        changes.emplace_back(i - back, movz(to) | reg);
+        changes.emplace_back(i, movk(to) | reg);
     }
-    if (changes.size() != 2 * 3) { // one address for each of the three names it checks
+    if (changes.empty()) {
         return false;
     }
     for (const auto& [at, value] : changes) {

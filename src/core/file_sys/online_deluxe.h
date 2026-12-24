@@ -18,7 +18,8 @@ namespace FileSys::OnlineDeluxe {
 constexpr u64 SSBU_TITLE_ID = 0x01006A800016E000ULL;
 constexpr std::array<u8, 4> KNOWN_SERVER{3, 135, 232, 168};
 
-// Changes `from` to `to` in the three places the plugin loads it, or nothing at all.
+// Changes `from` to `to` in every place the plugin loads it (three in 1.4.3, two in 2.0.0), or nothing
+// at all if there is none or one of them is written another way.
 bool SwapServer(std::vector<u8>& nro, const std::array<u8, 4>& from, const std::array<u8, 4>& to);
 
 // A RomFS layer with only the changed plugin, or nullptr if there is nothing to change.

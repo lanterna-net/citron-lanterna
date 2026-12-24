@@ -7912,12 +7912,16 @@ GMainWindow::SsbuModInstallOutcome GMainWindow::InstallSsbuSkylineModsBlocking(u
                 if (!ExtractZipToDirectory(tmp_path, scratch_dir)) {
                     fail_reason = "failed to extract archive";
                 } else {
-                    const auto atmosphere_dir = FindAtmosphereDir(scratch_dir);
-                    if (atmosphere_dir.empty()) {
+                    // ozone.zip has just the game's exefs/ folder, without the path to it.
+                    const bool only_exefs = std::filesystem::exists(scratch_dir / "exefs", rm_ec);
+                    const auto source_dir =
+                        only_exefs ? scratch_dir : FindAtmosphereDir(scratch_dir);
+                    if (source_dir.empty()) {
                         fail_reason = "no atmosphere/ folder found in archive";
                     } else {
                         std::error_code copy_ec;
-                        std::filesystem::copy(atmosphere_dir, sdmc_root / "atmosphere",
+                        std::filesystem::copy(source_dir,
+                                              only_exefs ? title_dir : sdmc_root / "atmosphere",
                                               std::filesystem::copy_options::recursive |
                                                   std::filesystem::copy_options::overwrite_existing,
                                               copy_ec);

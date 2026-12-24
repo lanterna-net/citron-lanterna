@@ -58,9 +58,16 @@ bool MatchPiaInterface(const std::string& name) {
     return name == "libssbu_pia_manager.nro";
 }
 
+bool MatchOzone(const std::string& name) {
+    return name == "ozone.zip";
+}
+
+bool MatchSsbuSync(const std::string& name) {
+    return name == "ssbusync.zip";
+}
+
 bool MatchOnlineDeluxe(const std::string& name) {
-    // Filename is version-tagged, e.g. ssbu-online-deluxe-v1.3.0.zip.
-    return name.starts_with("ssbu-online-deluxe") && name.ends_with(".zip");
+    return name == "libssbu_online_deluxe.nro";
 }
 
 struct ModRepoSpec {
@@ -70,12 +77,15 @@ struct ModRepoSpec {
     bool (*matches)(const std::string&);
 };
 
-constexpr std::array<ModRepoSpec, 6> kSkylineMods{{
+constexpr std::array<ModRepoSpec, 8> kSkylineMods{{
     {"arcropolis", "raytwo", "arcropolis", &MatchArcropolis},
+    // After arcropolis: its loader replaces the skyline one, as Online Deluxe 2.0.0 asks.
+    {"ozone", "WuBoytH", "ozone", &MatchOzone},
     {"nro-hook-plugin", "ultimate-research", "nro-hook-plugin", &MatchNroHook},
     {"smashline", "HDR-Development", "smashline", &MatchSmashline},
     {"imgui-smash", "Coolsonickirby", "imgui-smash", &MatchImguiSmash},
     {"ssbu-pia-interface", "project-ultelier", "ssbu-pia-interface", &MatchPiaInterface},
+    {"ssbusync", "project-ultelier", "smash-ultelier", &MatchSsbuSync},
     {"ssbu-online-deluxe", "saad-script", "ssbu-online-deluxe", &MatchOnlineDeluxe},
 }};
 
