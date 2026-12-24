@@ -5484,7 +5484,8 @@ void GMainWindow::OnInstallFirmwareFromZip() {
     QtProgressCallback(100, 10);
 
     // Extract the ZIP file
-    if (!ExtractZipToDirectory(firmware_zip_location.toStdString(), temp_extract_path)) {
+    if (!ExtractZipToDirectory(Common::FS::ToU8String(firmware_zip_location.toStdString()),
+                               temp_extract_path)) {
         progress.close();
         std::filesystem::remove_all(temp_extract_path);
         QMessageBox::critical(
@@ -5675,7 +5676,8 @@ void GMainWindow::OnInstallFirmware() {
 
     // Check for a reasonable number of .nca files (don't hardcode them, just see if there's some in
     // there.)
-    std::filesystem::path firmware_source_path = firmware_source_location.toStdString();
+    const std::filesystem::path firmware_source_path =
+        Common::FS::ToU8String(firmware_source_location.toStdString());
     if (!Common::FS::IsDir(firmware_source_path)) {
         progress.close();
         return;
@@ -5804,11 +5806,11 @@ void GMainWindow::OnInstallDecryptionKeys() {
     // Verify that it contains prod.keys, title.keys and optionally, key_retail.bin
     LOG_INFO(Frontend, "Installing key files from {}", key_source_location.toStdString());
 
-    const std::filesystem::path prod_key_path = key_source_location.toStdString();
+    // As UTF-8: a plain std::string would be read in the ANSI code page, and a folder with an accent
+    // in its name would not be found.
+    const std::filesystem::path prod_key_path =
+        Common::FS::ToU8String(key_source_location.toStdString());
     const std::filesystem::path key_source_path = prod_key_path.parent_path();
-    if (!Common::FS::IsDir(key_source_path)) {
-        return;
-    }
 
     bool prod_keys_found = false;
     std::vector<std::filesystem::path> source_key_files;
@@ -5836,10 +5838,15 @@ void GMainWindow::OnInstallDecryptionKeys() {
     const auto citron_keys_dir = Common::FS::GetCitronPath(Common::FS::CitronPath::KeysDir);
     for (auto key_file : source_key_files) {
         std::filesystem::path destination_key_file = citron_keys_dir / key_file.filename();
+        std::error_code ec;
+        if (std::filesystem::equivalent(key_file, destination_key_file, ec)) {
+            continue; // already the installed one
+        }
         if (!std::filesystem::copy_file(key_file, destination_key_file,
-                                        std::filesystem::copy_options::overwrite_existing)) {
-            LOG_ERROR(Frontend, "Failed to copy file {} to {}", key_file.string(),
-                      destination_key_file.string());
+                                        std::filesystem::copy_options::overwrite_existing, ec)) {
+            LOG_ERROR(Frontend, "Failed to copy file {} to {}: {}",
+                      Common::FS::PathToUTF8String(key_file),
+                      Common::FS::PathToUTF8String(destination_key_file), ec.message());
             QMessageBox::critical(this, tr("Decryption Keys install failed"),
                                   tr("One or more keys failed to copy."));
             return;
