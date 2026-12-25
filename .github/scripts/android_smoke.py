@@ -150,8 +150,9 @@ def pretend_game(name, program_id, color):
     size = 128
     rows = b"".join(b"\0" + b"".join(bytes(c * (2 * size - x - y) // (2 * size) for c in color)
                                      for x in range(size)) for y in range(size))
-    icon = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) \
-        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    header = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    icon = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) \
+        + chunk(b"IEND", b"")
     nacp = bytearray(0x4000)
     for language in range(16):
         nacp[language * 0x300:language * 0x300 + len(name.encode())] = name.encode()
@@ -249,10 +250,9 @@ def drivers_and_mods():
     shot("drivers")
     tap(":id/button_download")
     tap("(?s)Turnip T.*recommended.*")
-    wait_for("the driver is downloaded and selected",
-             lambda: "/gpu_drivers/turnip_mrpurple" in
-             shell(f"cat {files}/config/config.ini", check=False)
-             or listing(f"{files}/gpu_drivers"), 180)
+    wait_for("the driver is downloaded",
+             lambda: any(name.endswith(".zip") for name in listing(f"{files}/gpu_drivers")), 180)
+    time.sleep(3)  # the progress window also has its name
     find("(?i).*turnip.*", 30)
     shot("drivers-installed")
     tap(":id/button_download")

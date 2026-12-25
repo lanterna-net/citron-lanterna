@@ -226,8 +226,8 @@ class MainActivity : AppCompatActivity(), ThemeProvider {
                     }
                 }
             } else {
-                duration = 300
-                interpolator = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+                duration = 200
+                interpolator = PathInterpolator(0.23f, 1f, 0.32f, 1f)
 
                 if (smallLayout) {
                     translationY(binding.navigationView.height.toFloat() * 2)
