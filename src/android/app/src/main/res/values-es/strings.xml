@@ -623,7 +623,7 @@
     <string name="lanterna_add">Agregar</string>
     <string name="lanterna_request_sent">Solicitud enviada</string>
     <string name="lanterna_connecting">Buscando el servidor…</string>
-    <string name="lanterna_connected">Conectado con Lanterna · %1$d ms</string>
+    <string name="lanterna_connected">Conectado con Lanterna</string>
     <string name="lanterna_error_empty">Escribe tu correo y tu contraseña.</string>
     <string name="lanterna_error_network">No se pudo conectar con Lanterna. Revisa tu internet e inténtalo de nuevo.</string>
     <string name="lanterna_error_password">Correo o contraseña incorrectos.</string>

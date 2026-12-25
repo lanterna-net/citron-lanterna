@@ -97,12 +97,10 @@ class LanternaFragment : Fragment() {
         setInsets()
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val ms = withContext(Dispatchers.IO) { Lanterna.ping() }
-            binding.textConnection.text = if (ms < 0) {
-                getString(R.string.lanterna_error_network)
-            } else {
-                getString(R.string.lanterna_connected, ms)
-            }
+            val reachable = withContext(Dispatchers.IO) { Lanterna.isReachable() }
+            binding.textConnection.setText(
+                if (reachable) R.string.lanterna_connected else R.string.lanterna_error_network
+            )
         }
 
         viewLifecycleOwner.lifecycleScope.launch {

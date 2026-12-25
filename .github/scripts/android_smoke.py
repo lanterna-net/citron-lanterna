@@ -124,6 +124,8 @@ def write(field, text):
     shell("input keycombination 113 29 && input keyevent 67", check=False)  # Ctrl+A, delete
     shell("input keyevent --longpress " + " ".join(["67"] * 40), check=False)
     shell(f"input text '{text}'")
+    if "mInputShown=true" in shell("dumpsys input_method"):
+        shell("input keyevent 4")  # put the keyboard away: it covers the buttons
 
 
 def swipe_up():
@@ -161,7 +163,6 @@ def main():
             break
         time.sleep(3)
     print("abis:", shell("getprop ro.product.cpu.abilist").strip(), flush=True)
-    shell("settings put secure show_ime_with_hard_keyboard 0")  # it would cover the buttons
     adb("install", "--abi", "arm64-v8a", "-r", apk)
 
     # Skip the first-time guide.
@@ -174,7 +175,7 @@ def main():
 
     # 1. The real server, without signing in.
     open_lanterna()
-    find(r"Connected to Lanterna · \d+ ms")
+    find("Connected to Lanterna.*")
     print("ok: reaches the real server and trusts its certificate", flush=True)
     shot("signed-out")
 
