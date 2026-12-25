@@ -64,6 +64,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent">
 
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/grid_games"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:defaultFocusHighlightEnabled="false"
+                    tools:listitem="@layout/card_game_list" />
+
                 <androidx.core.widget.NestedScrollView
                     android:id="@+id/layout_empty"
                     android:layout_width="match_parent"
@@ -125,14 +133,6 @@
                     </com.google.android.material.card.MaterialCardView>
 
                 </androidx.core.widget.NestedScrollView>
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/grid_games"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:clipToPadding="false"
-                    android:defaultFocusHighlightEnabled="false"
-                    tools:listitem="@layout/card_game_list" />
 
             </RelativeLayout>
 
