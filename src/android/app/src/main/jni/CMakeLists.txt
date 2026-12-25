@@ -19,6 +19,10 @@ set_property(TARGET citron-android PROPERTY IMPORTED_LOCATION ${FFmpeg_LIBRARY_D
 
 target_link_libraries(citron-android PRIVATE audio_core common core input_common frontend_common network Vulkan::Headers)
 target_link_libraries(citron-android PRIVATE android camera2ndk EGL glad jnigraphics log)
+if (ENABLE_WEB_SERVICE)
+    target_compile_definitions(citron-android PRIVATE -DENABLE_WEB_SERVICE)
+    target_link_libraries(citron-android PRIVATE web_service)
+endif()
 if (ARCHITECTURE_arm64)
     target_link_libraries(citron-android PRIVATE adrenotools)
 endif()
