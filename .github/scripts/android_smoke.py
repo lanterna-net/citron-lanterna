@@ -131,7 +131,8 @@ def shot(name):
 def open_lanterna():
     shell(f"am force-stop {APP}")
     shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
-    tap("Settings", 180)
+    tap("Close", 180)  # "Encryption keys are missing": there are none here
+    tap("Settings")
     shot("settings")
     tap("Lanterna")
 

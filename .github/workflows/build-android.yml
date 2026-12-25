@@ -122,10 +122,6 @@ jobs:
     needs: [build-android]
     if: ${{ !cancelled() && (inputs.test_run || needs.build-android.result == 'success') }}
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [31, 32, 34, 35]
     timeout-minutes: 30
     permissions:
       actions: read
@@ -144,10 +140,10 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # This image translates arm64, which is all the APK has; the one of API 33 does not.
+      # The APK is arm64 only. The images before API 35 can't translate it: they lack CNTFRQ_EL0.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_5
@@ -159,7 +155,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-screenshots-${{ matrix.api }}
+          name: android-screenshots
           path: screenshots
 
   release:
