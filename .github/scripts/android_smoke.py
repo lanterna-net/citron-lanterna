@@ -395,9 +395,9 @@ def main():
     assert PASSWORD not in shell(f"cat /sdcard/Android/data/{APP}/files/log/*", check=False)
 
     # 4. What the app downloads.
-    drivers()
     mods()
     looks()
+    drivers()
 
 
 try:
