@@ -12,6 +12,15 @@
 
 namespace FileSys::OnlineDeluxe {
 
+static VirtualDir PluginLayer(VirtualFile file) {
+    VirtualDir dir = std::make_shared<VectorVfsDirectory>(std::vector{std::move(file)},
+                                                          std::vector<VirtualDir>{}, "plugins");
+    dir = std::make_shared<VectorVfsDirectory>(std::vector<VirtualFile>{},
+                                               std::vector{std::move(dir)}, "skyline");
+    return std::make_shared<VectorVfsDirectory>(std::vector<VirtualFile>{},
+                                                std::vector{std::move(dir)});
+}
+
 bool SwapServer(std::vector<u8>& nro, const std::array<u8, 4>& from, const std::array<u8, 4>& to) {
     // An address is loaded by two ARM64 instructions: movz wN, #low; movk wN, #high, lsl #16.
     const auto movz = [](const auto& ip) { return 0x52800000U | u32(ip[0] | ip[1] << 8) << 5; };
@@ -71,15 +80,14 @@ VirtualDir MakeLayer(const std::vector<VirtualDir>& layers) {
             return nullptr;
         }
         LOG_INFO(Loader, "Online Deluxe: libssbusync.nro adapted to Lanterna");
-        VirtualFile adapted = std::make_shared<VectorVfsFile>(std::move(nro), file->GetName());
-        VirtualDir dir = std::make_shared<VectorVfsDirectory>(std::vector{std::move(adapted)},
-                                                              std::vector<VirtualDir>{}, "plugins");
-        dir = std::make_shared<VectorVfsDirectory>(std::vector<VirtualFile>{},
-                                                   std::vector{std::move(dir)}, "skyline");
-        return std::make_shared<VectorVfsDirectory>(std::vector<VirtualFile>{},
-                                                    std::vector{std::move(dir)});
+        return PluginLayer(std::make_shared<VectorVfsFile>(std::move(nro), file->GetName()));
     }
     return nullptr;
+}
+
+VirtualDir HideOverclock() {
+    return PluginLayer(
+        std::make_shared<VectorVfsFile>(std::vector<u8>{}, "libssbu_oc_bridge.nro.stub"));
 }
 
 } // namespace FileSys::OnlineDeluxe

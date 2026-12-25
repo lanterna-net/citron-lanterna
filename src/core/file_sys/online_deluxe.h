@@ -25,4 +25,8 @@ bool SwapServer(std::vector<u8>& nro, const std::array<u8, 4>& from, const std::
 // A RomFS layer with only the changed plugin, or nullptr if there is nothing to change.
 VirtualDir MakeLayer(const std::vector<VirtualDir>& layers);
 
+// A RomFS "ext" layer that hides libssbu_oc_bridge.nro, which comes in ssbusync.zip. It talks to an
+// overclock program of the console: here the game would wait for it forever with a black screen.
+VirtualDir HideOverclock();
+
 } // namespace FileSys::OnlineDeluxe

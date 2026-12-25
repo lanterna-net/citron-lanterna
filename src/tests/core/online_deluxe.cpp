@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/file_sys/online_deluxe.h"
+#include "core/file_sys/romfs.h"
+#include "core/file_sys/vfs/vfs_vector.h"
 
 using namespace FileSys::OnlineDeluxe;
 
@@ -40,4 +42,21 @@ TEST_CASE("OnlineDeluxe::SwapServer", "[core]") {
 
     nro.resize(0x100);
     REQUIRE(!SwapServer(nro, KNOWN_SERVER, lanterna));
+}
+
+TEST_CASE("OnlineDeluxe::HideOverclock", "[core]") {
+    using namespace FileSys;
+    const auto file = [](const char* name) -> VirtualFile {
+        return std::make_shared<VectorVfsFile>(std::vector<u8>{1}, name);
+    };
+    const auto folder = [](std::vector<VirtualFile> files, std::vector<VirtualDir> dirs,
+                           const char* name) -> VirtualDir {
+        return std::make_shared<VectorVfsDirectory>(std::move(files), std::move(dirs), name);
+    };
+    const auto plugins =
+        folder({file("libssbu_oc_bridge.nro"), file("libssbusync.nro")}, {}, "plugins");
+    const auto game = folder({}, {folder({}, {plugins}, "skyline")}, "");
+    const auto seen = ExtractRomFS(CreateRomFS(game, HideOverclock()));
+    REQUIRE(seen->GetFileRelative("skyline/plugins/libssbusync.nro") != nullptr);
+    REQUIRE(seen->GetFileRelative("skyline/plugins/libssbu_oc_bridge.nro") == nullptr);
 }

@@ -652,6 +652,7 @@ static void ApplyLayeredFS(VirtualFile& romfs, u64 title_id, ContentRecordType t
         if (auto adapted = OnlineDeluxe::MakeLayer(layers)) {
             layers.insert(layers.begin(), std::move(adapted)); // the first one wins
         }
+        layers_ext.emplace_back(OnlineDeluxe::HideOverclock());
     }
     auto extracted = ExtractRomFS(romfs);
     if (extracted == nullptr) {
