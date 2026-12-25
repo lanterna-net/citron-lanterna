@@ -62,9 +62,14 @@ void EnsureLoaded() {
     if (g_loaded) {
         return;
     }
+    const auto path = FilePath();
+    if (!path.is_absolute()) {
+        // Android builds the system before the app knows its folder. Look again when it does.
+        return;
+    }
     g_loaded = true;
 
-    const std::string contents = FS::ReadStringFromFile(FilePath(), FS::FileType::TextFile);
+    const std::string contents = FS::ReadStringFromFile(path, FS::FileType::TextFile);
     std::vector<std::string> lines;
     Common::SplitString(contents, '\n', lines);
 

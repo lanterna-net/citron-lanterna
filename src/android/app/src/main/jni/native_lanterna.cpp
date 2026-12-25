@@ -3,7 +3,6 @@
 
 // Lanterna account on Android: what lanterna_controller.cpp and main.cpp do on the desktop.
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -28,7 +27,6 @@
 #include "core/file_sys/control_metadata.h"
 #include "core/file_sys/patch_manager.h"
 #include "core/file_sys/vfs/vfs.h"
-#include "core/hle/service/acc/profile_manager.h"
 #include "core/hle/service/friend/friend.h"
 #include "jni/native.h"
 #include "web_service/lanterna_api.h"
@@ -68,19 +66,10 @@ void RefreshFriends() {
     friend_list = std::move(fetched);
 }
 
-// Shows the account's name and picture as the console profile.
-void ApplyProfile() {
-    const std::string name = Account::GetUsername();
-    auto& profiles = EmulationSession::GetInstance().System().GetProfileManager();
-    const auto uuid = profiles.GetLastOpenedUser();
-    Service::Account::ProfileBase profile{};
-    if (!name.empty() && uuid.IsValid() && profiles.GetProfileBase(uuid, profile)) {
-        profile.username.fill('\0');
-        std::copy_n(name.begin(), std::min(name.size(), profile.username.size() - 1),
-                    profile.username.begin());
-        profiles.SetProfileBase(uuid, profile);
-        profiles.WriteUserSaveFile();
-    }
+// Games take the account's name by themselves (see ProfileManager). Never write the profile of
+// System's own ProfileManager here: on Android it is built before the app knows its folder, so it
+// holds a made-up user, and saving it would orphan the player's saves.
+void LoadPicture() {
     Common::LanternaAvatar::SetSelfJPEGBase64(Api::GetAvatarByPid(Account::GetPid()));
 }
 
@@ -150,7 +139,7 @@ void SyncLoop() {
     Friends::SetNameResolver(&Api::GetNameByPid);
     Friends::SetLocalStatus(Friends::PresenceOnline);
     if (Account::IsLinked()) {
-        ApplyProfile();
+        LoadPicture();
     }
 
     PlaySession game;
@@ -255,7 +244,7 @@ jint Java_org_citron_citron_1emu_utils_Lanterna_signIn(JNIEnv* env, jobject inst
     }
     Account::Save(result.pid, result.username, result.friend_code, result.token);
     Friends::SetLocalStatus(Friends::PresenceOnline);
-    ApplyProfile();
+    LoadPicture();
     RefreshFriends();
     return result.status;
 }

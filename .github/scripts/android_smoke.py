@@ -137,6 +137,11 @@ def shot(name):
     print("screenshot:", name, flush=True)
 
 
+def console_profile():
+    return shell(f"md5sum /sdcard/Android/data/{APP}/files/nand/system/save/"
+                 "8000000000000010/su/avators/profiles.dat", check=False)
+
+
 def open_lanterna():
     shell(f"am force-stop {APP}")
     shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
@@ -186,6 +191,7 @@ def main():
     shell(f"setprop debug.lanterna.api http://127.0.0.1:{PORT}")
     open_lanterna()
     wait_for("the app talks to the pretend server", lambda: seen)
+    profile = console_profile()
     write(":id/email", "nobody@example.com")
     write(":id/password", "wrong")
     tap(":id/button_sign_in")
@@ -205,12 +211,12 @@ def main():
     find("Playing Un juego")
     shot("friends")
 
-    profiles = shell(f"grep -rlE {NAME} /sdcard/Android/data/{APP}/files/nand", check=False)
-    wait_for("the console profile has the account's name", lambda: "profiles.dat" in profiles, 1)
-
     # 3. The session survives a restart.
     open_lanterna()
     find(f"Hi, {NAME}")
+    print("ok: still signed in", flush=True)
+    wait_for("the console profile, which the saves hang from, is untouched",
+             lambda: console_profile() == profile, 1)
     swipe_up()
     swipe_up()
     tap("Sign out")
