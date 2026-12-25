@@ -20,8 +20,9 @@ namespace {
 
 // Convenience definitions.
 constexpr size_t MaxSessions = 0x3;
-constexpr size_t MaxNrrInfos = 0x40;
-constexpr size_t MaxNroInfos = 0x40;
+// The console allows 0x40 of each, but Smash with mods needs more.
+constexpr size_t MaxNrrInfos = 0x100;
+constexpr size_t MaxNroInfos = 0x100;
 
 constexpr u64 InvalidProcessId = 0xffffffffffffffffULL;
 constexpr u64 InvalidContextId = 0xffffffffffffffffULL;
@@ -38,6 +39,9 @@ struct NroInfo {
     u64 code_size;
     u64 rw_size;
     ModuleId module_id;
+#ifdef HAS_NCE
+    NroPatch patch;
+#endif
 };
 
 struct NrrInfo {
@@ -383,8 +387,9 @@ public:
         R_SUCCEED();
     }
 
-    Result MapManualLoadModuleMemory(u64* out_address, size_t context_id, u64 nro_address,
-                                     u64 nro_size, u64 bss_address, u64 bss_size) {
+    Result MapManualLoadModuleMemory([[maybe_unused]] Core::System& system, u64* out_address,
+                                     size_t context_id, u64 nro_address, u64 nro_size,
+                                     u64 bss_address, u64 bss_size) {
         // Get context.
         ProcessContext* context = this->GetContextById(context_id);
         ASSERT(context != nullptr);
@@ -423,6 +428,12 @@ public:
         R_TRY(SetNroPerms(context->GetProcess(), nro_info->base_address, rx_size, ro_size,
                           rw_size + bss_size));
 
+#ifdef HAS_NCE
+        // Keep this last: nothing after it can fail, so there is nothing to undo.
+        R_TRY(PatchNroForNce(system, std::addressof(nro_info->patch), context->GetProcess(),
+                             nro_info->base_address, rx_size, total_size));
+#endif
+
         context->SetNroInfoInUse(nro_info, true);
         nro_info->code_size = rx_size + ro_size;
         nro_info->rw_size = rw_size;
@@ -450,6 +461,9 @@ public:
             context->SetNroInfoInUse(nro_info, false);
             std::memset(nro_info, 0, sizeof(*nro_info));
         }
+#ifdef HAS_NCE
+        UnmapNroPatch(context->GetProcess(), nro_backup.patch);
+#endif
         R_RETURN(UnmapNro(context->GetProcess(), nro_backup.base_address,
                           nro_backup.nro_heap_address, nro_backup.code_size + nro_backup.rw_size,
                           nro_backup.bss_heap_address, nro_backup.bss_heap_size));
@@ -528,8 +542,8 @@ public:
     Result MapManualLoadModuleMemory(Out<u64> out_load_address, ClientProcessId client_pid,
                                      u64 nro_address, u64 nro_size, u64 bss_address, u64 bss_size) {
         R_TRY(m_ro->ValidateProcess(m_context_id, *client_pid));
-        R_RETURN(m_ro->MapManualLoadModuleMemory(out_load_address.Get(), m_context_id, nro_address,
-                                                 nro_size, bss_address, bss_size));
+        R_RETURN(m_ro->MapManualLoadModuleMemory(system, out_load_address.Get(), m_context_id,
+                                                 nro_address, nro_size, bss_address, bss_size));
     }
 
     Result UnmapManualLoadModuleMemory(ClientProcessId client_pid, u64 nro_address) {

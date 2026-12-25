@@ -42,6 +42,26 @@ Patcher::Patcher() : c(m_patch_instructions) {
 
 Patcher::~Patcher() = default;
 
+bool Patcher::NeedsPatch(std::span<const u8> text) noexcept {
+    for (size_t i = ModuleCodeIndex; i < text.size() / sizeof(u32); i++) {
+        u32 inst;
+        std::memcpy(&inst, text.data() + i * sizeof(u32), sizeof(u32));
+
+        if (SVC{inst}.Verify()) {
+            return true;
+        }
+        if (auto mrs = MRS{inst};
+            mrs.Verify() && (mrs.GetSystemReg() == TpidrroEl0 || mrs.GetSystemReg() == TpidrEl0 ||
+                             mrs.GetSystemReg() == CntpctEl0)) {
+            return true;
+        }
+        if (auto msr = MSR{inst}; msr.Verify() && msr.GetSystemReg() == TpidrEl0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Patcher::IsValidBranchOffset(ptrdiff_t offset) noexcept {
     return offset >= MinRelativeBranchOffset && offset <= MaxRelativeBranchOffset &&
            offset % sizeof(u32) == 0;

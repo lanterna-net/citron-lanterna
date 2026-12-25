@@ -1,6 +1,19 @@
 // SPDX-FileCopyrightText: Copyright 2023 yuzu Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#ifdef HAS_NCE
+#include "common/logging.h"
+#include "common/scope_exit.h"
+#include "common/settings.h"
+#include "core/arm/nce/patcher.h"
+#include "core/core.h"
+#include "core/device_memory.h"
+#include "core/hle/kernel/k_shared_memory.h"
+#include "core/hle/kernel/kernel.h"
+#include "core/hle/kernel/svc_results.h"
+#include "core/memory.h"
+#endif
+
 #include "core/hle/kernel/k_process.h"
 #include "core/hle/service/ro/ro_nro_utils.h"
 #include "core/hle/service/ro/ro_results.h"
@@ -170,6 +183,91 @@ Result SetNroPerms(Kernel::KProcess* process, u64 base_address, u64 rx_size, u64
 
     R_SUCCEED();
 }
+
+#ifdef HAS_NCE
+Result PatchNroForNce(Core::System& system, NroPatch* out_patch, Kernel::KProcess* process,
+                      u64 base_address, u64 rx_size, u64 total_size) {
+    *out_patch = {};
+    if (!Settings::IsNceEnabled() || !process->IsApplication()) {
+        R_SUCCEED();
+    }
+
+    auto& kernel = system.Kernel();
+    auto& memory = process->GetMemory();
+    std::vector<u8> text(rx_size);
+    memory.ReadBlock(base_address, text.data(), text.size());
+    if (!Core::NCE::Patcher::NeedsPatch(text)) {
+        R_SUCCEED();
+    }
+
+    // The section goes after the NRO, leaving a guard page. Look further if that place is taken.
+    for (const u64 gap_pages : {0x1ULL, 0x10ULL, 0x100ULL, 0x1000ULL}) {
+        // The patcher appends its section to the image, so make the image reach up to it.
+        const u64 distance = total_size + gap_pages * Kernel::PageSize;
+        const Kernel::CodeSet::Segment code{
+            .offset = 0, .addr = 0, .size = static_cast<u32>(rx_size)};
+        Kernel::PhysicalMemory image(distance);
+        std::memcpy(image.data(), text.data(), text.size());
+
+        Core::NCE::Patcher patcher;
+        R_UNLESS(patcher.PatchText(image, code) && patcher.CanRelocateBranches() &&
+                     patcher.GetPatchMode() == Core::NCE::PatchMode::PostData,
+                 RO::ResultOutOfAddressSpace);
+
+        // The process looks these up without a lock, so do not add them to it: without them, an SVC
+        // returns to the NRO in the general way, which is slower but always valid.
+        Core::NCE::EntryTrampolines unused;
+        patcher.RelocateAndCopy(base_address, code, image, std::addressof(unused));
+
+        const u64 patch_address = base_address + distance;
+        const u64 patch_size = patcher.GetSectionSize();
+        constexpr auto Permission = Kernel::Svc::MemoryPermission::ReadExecute;
+
+        auto* shmem = Kernel::KSharedMemory::Create(kernel);
+        R_UNLESS(shmem != nullptr, Kernel::ResultOutOfResource);
+        SCOPE_EXIT {
+            shmem->Close();
+        };
+        R_TRY(shmem->Initialize(system.DeviceMemory(), process, Permission, Permission,
+                                patch_size));
+        Kernel::KSharedMemory::Register(kernel, shmem);
+        std::memcpy(shmem->GetPointer(), image.data() + distance, patch_size);
+
+        if (R_FAILED(shmem->Map(*process, patch_address, patch_size, Permission))) {
+            continue;
+        }
+        ON_RESULT_FAILURE {
+            R_ASSERT(shmem->Unmap(*process, patch_address, patch_size));
+        };
+        R_TRY(process->AddSharedMemory(shmem, patch_address, patch_size));
+
+        memory.WriteBlock(base_address, image.data(), rx_size);
+
+        // Guest addresses are host addresses here.
+        const auto ClearCache = [](u64 address, u64 size) {
+            auto* begin = reinterpret_cast<char*>(address);
+            __builtin___clear_cache(begin, begin + size);
+        };
+        ClearCache(patch_address, patch_size);
+        ClearCache(base_address, rx_size);
+
+        LOG_INFO(Service_LDR, "NCE patched NRO: base={:#x}, patch={:#x}, patch_size={:#x}",
+                 base_address, patch_address, patch_size);
+        *out_patch = {shmem, patch_address, patch_size};
+        R_SUCCEED();
+    }
+
+    R_THROW(RO::ResultOutOfAddressSpace);
+}
+
+void UnmapNroPatch(Kernel::KProcess* process, const NroPatch& patch) {
+    if (patch.memory == nullptr) {
+        return;
+    }
+    R_ASSERT(patch.memory->Unmap(*process, patch.address, patch.size));
+    process->RemoveSharedMemory(patch.memory, patch.address, patch.size);
+}
+#endif
 
 Result UnmapNro(Kernel::KProcess* process, u64 base_address, u64 nro_heap_address,
                 u64 nro_heap_size, u64 bss_heap_address, u64 bss_heap_size) {

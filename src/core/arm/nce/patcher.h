@@ -31,6 +31,9 @@ public:
     explicit Patcher();
     ~Patcher();
 
+    /// Whether the text has any instruction that cannot run natively as it is.
+    [[nodiscard]] static bool NeedsPatch(std::span<const u8> text) noexcept;
+
     bool PatchText(const Kernel::PhysicalMemory& program_image,
                    const Kernel::CodeSet::Segment& code);
     bool RelocateAndCopy(Common::ProcessAddress load_base, const Kernel::CodeSet::Segment& code,
