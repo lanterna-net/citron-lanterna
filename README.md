@@ -5,7 +5,8 @@ Switch, preparada para jugar en línea en el **servidor de pruebas de Lanterna**
 Ultimate y Mario Kart 8 Deluxe, también contra consolas Switch reales.
 
 - **Cómo jugar**: [LANTERNA.md](LANTERNA.md).
-- **Descarga**: [Releases → nightly-windows](../../releases/tag/nightly-windows).
+- **Descarga para Windows**: [Releases → nightly-windows](../../releases/tag/nightly-windows).
+- **Descarga para Android** (de prueba): [Releases → nightly-android](../../releases/tag/nightly-android).
 - **En una Switch**: el homebrew [Preterna](https://github.com/lanterna-net/preterna).
 
 ## Legal

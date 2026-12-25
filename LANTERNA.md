@@ -35,6 +35,22 @@ online contra Switch reales:
    - **SSBU**: En línea → Arenas.
    - **MK8D**: Juego en línea.
 
+## En Android (versión de prueba)
+
+Hace falta un teléfono, tablet o consola portátil con **Android 11 o superior, 64 bits (arm64) y
+Vulkan**. Va mejor con un procesador Snapdragon de gama alta y 8 GB de RAM o más.
+
+1. **Descarga** el `.apk` desde [Releases → nightly-android](../../releases/tag/nightly-android) y
+   ábrelo en el teléfono. Android preguntará si confías en la app con la que lo abriste. Se instala
+   aparte de cualquier otro Citron.
+2. Sigue la guía inicial: tu `prod.keys`, tu firmware (en `.zip`) y la carpeta de tus juegos.
+3. En **Ajustes → Lanterna**, revisa que diga "Conectado con Lanterna" e inicia sesión con tu
+   **correo** y **contraseña**. Ahí también están tu código de amigo, tus amigos y las solicitudes.
+4. Abre el juego y entra en el modo online, igual que en la PC.
+
+Todavía no están en Android el botón de instalar Online Deluxe ni las partidas en la nube. Para
+pedir ayuda: **Ajustes → Compartir registros de depuración**.
+
 ## Si algo falla
 
 - **"Could not reach the Lanterna account server"**: no hay conexión o el servidor está apagado (si

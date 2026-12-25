@@ -35,6 +35,8 @@ android {
     }
 
     packaging {
+        // Compressed, the APK is a quarter smaller and can be sent through chat apps.
+        dex.useLegacyPackaging = true
         // This is necessary for libadrenotools custom driver loading
         jniLibs.useLegacyPackaging = true
     }
