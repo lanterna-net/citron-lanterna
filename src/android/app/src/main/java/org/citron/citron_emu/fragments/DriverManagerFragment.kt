@@ -13,13 +13,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.GridLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.transition.MaterialSharedAxis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.citron.citron_emu.CitronApplication
 import org.citron.citron_emu.R
 import org.citron.citron_emu.adapters.DriverAdapter
 import org.citron.citron_emu.databinding.FragmentDriverManagerBinding
@@ -27,8 +30,12 @@ import org.citron.citron_emu.features.settings.model.StringSetting
 import org.citron.citron_emu.model.Driver.Companion.toDriver
 import org.citron.citron_emu.model.DriverViewModel
 import org.citron.citron_emu.model.HomeViewModel
+import org.citron.citron_emu.utils.DriverCatalog
 import org.citron.citron_emu.utils.FileUtil
+import org.citron.citron_emu.utils.GitHub
 import org.citron.citron_emu.utils.GpuDriverHelper
+import org.citron.citron_emu.utils.Log
+import org.citron.citron_emu.utils.MemoryUtil
 import org.citron.citron_emu.utils.NativeConfig
 import org.citron.citron_emu.utils.ViewUtils.updateMargins
 import org.citron.citron_emu.utils.collect
@@ -103,6 +110,7 @@ class DriverManagerFragment : Fragment() {
         binding.buttonInstall.setOnClickListener {
             getDriver.launch(arrayOf("application/zip"))
         }
+        binding.buttonDownload.setOnClickListener { findDrivers() }
 
         binding.listDrivers.apply {
             layoutManager = GridLayoutManager(
@@ -145,7 +153,7 @@ class DriverManagerFragment : Fragment() {
             binding.listDrivers.updateMargins(left = leftInsets, right = rightInsets)
 
             val fabSpacing = resources.getDimensionPixelSize(R.dimen.spacing_fab)
-            binding.buttonInstall.updateMargins(
+            binding.layoutButtons.updateMargins(
                 left = leftInsets + fabSpacing,
                 right = rightInsets + fabSpacing,
                 bottom = barInsets.bottom + fabSpacing
@@ -153,7 +161,7 @@ class DriverManagerFragment : Fragment() {
 
             binding.listDrivers.updatePadding(
                 bottom = barInsets.bottom +
-                    resources.getDimensionPixelSize(R.dimen.spacing_bottom_list_fab)
+                    resources.getDimensionPixelSize(R.dimen.spacing_bottom_list_two_fabs)
             )
 
             windowInsets
@@ -186,25 +194,93 @@ class DriverManagerFragment : Fragment() {
                     return@newInstance getString(R.string.select_gpu_driver_error)
                 }
 
-                val driverData = GpuDriverHelper.getMetadataFromZip(driverFile)
-                val driverInList =
-                    driverViewModel.driverData.firstOrNull { it.second == driverData }
-                if (driverInList != null) {
-                    return@newInstance getString(R.string.driver_already_installed)
-                } else {
-                    driverViewModel.onDriverAdded(Pair(driverPath, driverData))
-                    withContext(Dispatchers.Main) {
-                        if (_binding != null) {
-                            val adapter = binding.listDrivers.adapter as DriverAdapter
-                            adapter.addItem(driverData.toDriver())
-                            adapter.selectItem(adapter.currentList.indices.last)
-                            driverViewModel.showClearButton(!StringSetting.DRIVER_PATH.global)
-                            binding.listDrivers
-                                .smoothScrollToPosition(adapter.currentList.indices.last)
-                        }
-                    }
-                }
-                return@newInstance Any()
+                return@newInstance addDriver(driverFile)
             }.show(childFragmentManager, ProgressDialogFragment.TAG)
         }
+
+    /** Adds a driver that is already in the storage folder to the list, and selects it. */
+    private suspend fun addDriver(driverFile: File): Any {
+        val driverData = GpuDriverHelper.getMetadataFromZip(driverFile)
+        if (driverViewModel.driverData.any { it.second == driverData }) {
+            return CitronApplication.appContext.getString(R.string.driver_already_installed)
+        }
+        driverViewModel.onDriverAdded(Pair(driverFile.path, driverData))
+        withContext(Dispatchers.Main) {
+            if (_binding != null) {
+                val adapter = binding.listDrivers.adapter as DriverAdapter
+                adapter.addItem(driverData.toDriver())
+                adapter.selectItem(adapter.currentList.indices.last)
+                driverViewModel.showClearButton(!StringSetting.DRIVER_PATH.global)
+                binding.listDrivers.smoothScrollToPosition(adapter.currentList.indices.last)
+            }
+        }
+        return Any()
+    }
+
+    private fun findDrivers() {
+        binding.buttonDownload.isEnabled = false
+        binding.buttonDownload.setText(R.string.driver_searching)
+        viewLifecycleOwner.lifecycleScope.launch {
+            var gpu = ""
+            val drivers = withContext(Dispatchers.IO) {
+                gpu = DriverCatalog.gpuName
+                try {
+                    DriverCatalog.generationOf(gpu)?.let { DriverCatalog.find(it) } ?: emptyList()
+                } catch (_: IOException) {
+                    null
+                }
+            }
+            binding.buttonDownload.isEnabled = true
+            binding.buttonDownload.setText(R.string.driver_find)
+
+            val dialog = MaterialAlertDialogBuilder(requireContext())
+            when {
+                drivers == null ->
+                    dialog.setTitle(R.string.driver_find).setMessage(R.string.driver_find_failed)
+                        .setPositiveButton(android.R.string.ok, null)
+
+                drivers.isEmpty() ->
+                    dialog.setTitle(R.string.driver_find)
+                        .setMessage(getString(R.string.driver_find_none, gpu))
+                        .setPositiveButton(android.R.string.ok, null)
+
+                else -> {
+                    val names = drivers.mapIndexed { index, driver ->
+                        val size = MemoryUtil.bytesToSizeUnit(driver.asset.size.toFloat())
+                        val recommended =
+                            if (index == 0) " · " + getString(R.string.driver_recommended) else ""
+                        "${driver.name}$recommended\n${driver.author} · $size"
+                    }
+                    dialog.setTitle(getString(R.string.driver_for, gpu.replace("(TM) ", "")))
+                        .setItems(names.toTypedArray()) { _, index -> download(drivers[index]) }
+                        .setNegativeButton(android.R.string.cancel, null)
+                }
+            }
+            dialog.show()
+        }
+    }
+
+    private fun download(driver: DriverCatalog.Entry) {
+        val context = CitronApplication.appContext
+        ProgressDialogFragment.newInstance(
+            requireActivity(),
+            R.string.driver_downloading,
+            true
+        ) { progress, message ->
+            message("${driver.name} · ${driver.author}")
+            val driverFile = File(GpuDriverHelper.driverStoragePath, driver.asset.name)
+            try {
+                GitHub.download(driver.asset, driverFile) { progress(driver.asset.size, it) }
+            } catch (_: GitHub.Cancelled) {
+                return@newInstance Any()
+            } catch (e: IOException) {
+                Log.error("[DriverManagerFragment] ${driver.asset.name}: ${e.message}")
+                return@newInstance context.getString(R.string.driver_download_failed)
+            }
+            if (!GpuDriverHelper.deleteIfUnusable(driverFile)) {
+                return@newInstance context.getString(R.string.select_gpu_driver_error)
+            }
+            return@newInstance addDriver(driverFile)
+        }.show(childFragmentManager, ProgressDialogFragment.TAG)
+    }
 }

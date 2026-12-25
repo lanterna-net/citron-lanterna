@@ -81,16 +81,16 @@ object GpuDriverHelper {
         // Copy the zip file URI to user data
         val copiedFile =
             FileUtil.copyUriToInternalStorage(driverUri, driverStoragePath) ?: return false
+        return deleteIfUnusable(copiedFile)
+    }
 
-        // Validate driver
-        val metadata = getMetadataFromZip(copiedFile)
-        if (metadata.name == null) {
-            copiedFile.delete()
-            return false
-        }
-
-        if (metadata.minApi > Build.VERSION.SDK_INT) {
-            copiedFile.delete()
+    /**
+     * @return True if this device can use the driver. If not, its zip is deleted.
+     */
+    fun deleteIfUnusable(driver: File): Boolean {
+        val metadata = getMetadataFromZip(driver)
+        if (metadata.name == null || metadata.minApi > Build.VERSION.SDK_INT) {
+            driver.delete()
             return false
         }
         return true

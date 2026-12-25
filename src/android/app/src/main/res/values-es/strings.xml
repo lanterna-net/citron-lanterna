@@ -632,4 +632,33 @@
     <string name="lanterna_error_server">El servidor no pudo iniciar tu sesión. Inténtalo en un momento.</string>
     <string name="lanterna_error_friend">No funcionó. Revisa el código o tu internet e inténtalo de nuevo.</string>
 
+
+    <!-- Drivers and mods to download -->
+    <string name="driver_find">Buscar driver</string>
+    <string name="driver_from_file">Desde un archivo</string>
+    <string name="driver_searching">Buscando…</string>
+    <string name="driver_for">Drivers para %1$s</string>
+    <string name="driver_recommended">recomendado</string>
+    <string name="driver_downloading">Descargando driver…</string>
+    <string name="driver_find_failed">No se pudo traer la lista de GitHub. Revisa tu conexión o inténtalo en un rato. Tu driver actual no ha cambiado.</string>
+    <string name="driver_find_none">No hay drivers para descargar para esta GPU (%1$s). Solo son para Adreno 600, 700 y 800.</string>
+    <string name="driver_download_failed">No se pudo descargar el driver. Tu driver actual no ha cambiado.</string>
+    <string name="smash_mods_description">Descarga de sus autores el mod para jugar en línea y todo lo que necesita, o actualízalo</string>
+    <string name="smash_mods_installed">Instalado</string>
+    <string name="smash_mods_not_installed">Sin instalar</string>
+    <string name="smash_mods_offer">Tienes Smash en tu biblioteca y todavía no tiene el mod para jugar en línea.</string>
+    <string name="smash_mods_question">¿Instalar la última versión y todo lo que necesita? Son unos 5 MB, directo del GitHub de sus autores.\n\nEn Android todavía está en pruebas. Si Smash no arranca, apaga «SDMC» en los Extras del juego.</string>
+    <string name="smash_mods_others">Tienes otros mods de Smash que no son parte de Online Deluxe:\n\n%1$s\n\nConservarlos: siguen activos junto con Online Deluxe. Si Smash se cierra, vuelve aquí y elige la copia.\n\nMoverlos a una copia: quedan apagados. No se borra nada.</string>
+    <string name="smash_mods_keep">Conservarlos</string>
+    <string name="smash_mods_back_up">Mover a una copia</string>
+    <string name="smash_mods_not_now">Ahora no</string>
+    <string name="smash_mods_installing">Instalando Online Deluxe…</string>
+    <string name="smash_mods_running">Cierra el juego antes de cambiar sus mods.</string>
+    <string name="smash_mods_ready">Online Deluxe está listo</string>
+    <string name="smash_mods_ready_description">Abre Smash para usarlo. Si no arranca, apaga «SDMC» en los Extras del juego.</string>
+    <string name="smash_mods_backup">Tus mods anteriores están guardados en «%1$s».</string>
+    <string name="smash_mods_cancelled">Cancelado. Tus mods no han cambiado.</string>
+    <string name="smash_mods_failed">No se pudo instalar Online Deluxe</string>
+    <string name="smash_mods_failed_description">Algo no se pudo descargar o guardar. Revisa tu conexión y el espacio libre, e inténtalo de nuevo. Tus mods están como estaban.</string>
+
 </resources>

@@ -15,6 +15,7 @@
     <dimen name="card_width_small">90dp</dimen>
     <dimen name="icon_inset">24dp</dimen>
     <dimen name="spacing_bottom_list_fab">96dp</dimen>
+    <dimen name="spacing_bottom_list_two_fabs">168dp</dimen>
     <dimen name="spacing_fab">24dp</dimen>
 
     <dimen name="dialog_margin">20dp</dimen>

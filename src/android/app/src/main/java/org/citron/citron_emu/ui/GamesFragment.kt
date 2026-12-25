@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView
 import org.citron.citron_emu.R
 import org.citron.citron_emu.adapters.GameAdapter
 import org.citron.citron_emu.databinding.FragmentGamesBinding
+import org.citron.citron_emu.fragments.SmashModsDialog
 import org.citron.citron_emu.layout.AutofitGridLayoutManager
 import org.citron.citron_emu.model.GamesViewModel
 import org.citron.citron_emu.model.HomeViewModel
@@ -92,6 +93,7 @@ class GamesFragment : Fragment() {
         }
         gamesViewModel.games.collect(viewLifecycleOwner) {
             gameAdapter.submitList(it)
+            SmashModsDialog.offerOnce(this, it)
         }
         gamesViewModel.shouldSwapData.collect(
             viewLifecycleOwner,

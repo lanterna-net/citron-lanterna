@@ -1399,4 +1399,34 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     <string name="lanterna_error_server">The server could not sign you in. Try again in a moment.</string>
     <string name="lanterna_error_friend">That did not work. Check the code or your connection and try again.</string>
 
+
+    <!-- Drivers and mods to download -->
+    <string name="driver_find">Find a driver</string>
+    <string name="driver_from_file">From a file</string>
+    <string name="driver_searching">Searching…</string>
+    <string name="driver_for">Drivers for %1$s</string>
+    <string name="driver_recommended">recommended</string>
+    <string name="driver_downloading">Downloading driver…</string>
+    <string name="driver_find_failed">Could not get the list from GitHub. Check your connection, or try again in a while. Your current driver has not changed.</string>
+    <string name="driver_find_none">There are no drivers to download for this GPU (%1$s). They are only for Adreno 600, 700 and 800.</string>
+    <string name="driver_download_failed">The driver could not be downloaded. Your current driver has not changed.</string>
+    <string name="smash_mods" translatable="false">SSBU Online Deluxe</string>
+    <string name="smash_mods_description">Download the online mod and everything it needs from its authors, or update it</string>
+    <string name="smash_mods_installed">Installed</string>
+    <string name="smash_mods_not_installed">Not installed</string>
+    <string name="smash_mods_offer">You have Smash in your library and it does not have the online mod yet.</string>
+    <string name="smash_mods_question">Install the latest version and everything it needs? It is about 5 MB, straight from the GitHub of its authors.\n\nOn Android it is still being tried out. If Smash does not start, turn off «SDMC» in the game\'s Add-ons.</string>
+    <string name="smash_mods_others">You have other Smash mods that are not part of Online Deluxe:\n\n%1$s\n\nKeep them: they stay on together with Online Deluxe. If Smash crashes, come back and choose the backup.\n\nMove them to a backup: they are turned off. Nothing is deleted.</string>
+    <string name="smash_mods_keep">Keep them</string>
+    <string name="smash_mods_back_up">Move to a backup</string>
+    <string name="smash_mods_not_now">Not now</string>
+    <string name="smash_mods_installing">Installing Online Deluxe…</string>
+    <string name="smash_mods_running">Close the game before you change its mods.</string>
+    <string name="smash_mods_ready">Online Deluxe is ready</string>
+    <string name="smash_mods_ready_description">Open Smash to use it. If it does not start, turn off «SDMC» in the game\'s Add-ons.</string>
+    <string name="smash_mods_backup">Your previous mods are saved in «%1$s».</string>
+    <string name="smash_mods_cancelled">Cancelled. Your mods have not changed.</string>
+    <string name="smash_mods_failed">Could not install Online Deluxe</string>
+    <string name="smash_mods_failed_description">Something could not be downloaded or saved. Check your connection and the free space, and try again. Your mods are as they were.</string>
+
 </resources>

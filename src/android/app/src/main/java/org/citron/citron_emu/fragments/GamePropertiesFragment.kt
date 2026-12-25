@@ -47,6 +47,7 @@ import org.citron.citron_emu.utils.GameIconUtils
 import org.citron.citron_emu.utils.GpuDriverHelper
 import org.citron.citron_emu.utils.MemoryUtil
 import org.citron.citron_emu.utils.ViewUtils.updateMargins
+import org.citron.citron_emu.utils.SmashMods
 import org.citron.citron_emu.utils.collect
 import androidx.documentfile.provider.DocumentFile
 import java.io.BufferedOutputStream
@@ -174,6 +175,25 @@ class GamePropertiesFragment : Fragment() {
                             .actionPerGamePropertiesFragmentToDriverManagerFragment(args.game)
                         binding.root.findNavController().navigate(action)
                     }
+                )
+            }
+
+            if (SmashMods.isSmash(args.game.programId)) {
+                add(
+                    SubmenuProperty(
+                        R.string.smash_mods,
+                        R.string.smash_mods_description,
+                        R.drawable.ic_system_update_alt,
+                        {
+                            getString(
+                                if (SmashMods.isInstalled()) {
+                                    R.string.smash_mods_installed
+                                } else {
+                                    R.string.smash_mods_not_installed
+                                }
+                            )
+                        }
+                    ) { SmashModsDialog.ask(this@GamePropertiesFragment) { reloadList() } }
                 )
             }
 
