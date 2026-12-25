@@ -65,6 +65,8 @@ registros de depuración**.
   usuario.
 - **Smash se cierra después de instalar Online Deluxe junto con tus otros mods**: vuelve a instalarlo
   y elige **Move to a backup**.
+- **Smash avisa de que a ARCropolis le faltan archivos** (o en Android se queda en negro): actualiza
+  Citron y vuelve a instalar Online Deluxe.
 - **Los controles responden tarde**: en **Emulation → Configure → Graphics**, deja **VSync Mode** en
   **Mailbox** (viene así de fábrica).
 - Para pedir ayuda, manda el archivo de log: `user\log\citron_log.txt`.
