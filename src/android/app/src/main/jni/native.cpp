@@ -747,7 +747,7 @@ jboolean JNICALL Java_org_citron_citron_1emu_utils_GpuDriverHelper_supportsCusto
 }
 
 jobjectArray Java_org_citron_citron_1emu_utils_GpuDriverHelper_getSystemDriverInfoNative(
-    JNIEnv* env, jobject j_obj, jobject j_surf, jstring j_hook_lib_dir) {
+    JNIEnv* env, jobject j_obj, jobject j_surf, jstring j_hook_lib_dir) try {
     const char* file_redirect_dir_{};
     int featureFlags{};
     std::string hook_lib_dir = Common::Android::GetJString(env, j_hook_lib_dir);
@@ -780,6 +780,10 @@ jobjectArray Java_org_citron_citron_1emu_utils_GpuDriverHelper_getSystemDriverIn
     env->SetObjectArrayElement(j_driver_info, 1,
                                Common::Android::ToJString(env, device.GetDriverName()));
     return j_driver_info;
+} catch (const Vulkan::vk::Exception& exception) {
+    // Only the driver's name is lost; the settings must open anyway.
+    LOG_ERROR(Frontend, "Could not read the system driver: {}", exception.what());
+    return nullptr;
 }
 
 jboolean Java_org_citron_citron_1emu_NativeLibrary_reloadKeys(JNIEnv* env, jclass clazz) {
