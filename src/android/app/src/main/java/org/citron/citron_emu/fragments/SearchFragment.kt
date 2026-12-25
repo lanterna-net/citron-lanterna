@@ -86,7 +86,7 @@ class SearchFragment : Fragment() {
         gamesViewModel.games.collect(viewLifecycleOwner) { filterAndSearch() }
         gamesViewModel.searchedGames.collect(viewLifecycleOwner) {
             (binding.gridGamesSearch.adapter as GameAdapter).submitList(it)
-            binding.noResultsView.setVisible(it.isNotEmpty())
+            binding.noResultsView.setVisible(it.isEmpty())
         }
 
         binding.clearButton.setOnClickListener { binding.searchText.setText("") }

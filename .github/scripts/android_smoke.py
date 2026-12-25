@@ -295,7 +295,7 @@ def looks():
     tap("Games")
     time.sleep(2)
     shot("night-games-wide")
-    hold("Juego de prueba")
+    hold("Carrera de papel")
     time.sleep(1)
     shot("night-game-wide")
     shell("settings put system user_rotation 0; cmd uimode night no")

@@ -53,7 +53,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:exported="true"
             android:theme="@style/Theme.Citron.Splash.Main"
             android:hardwareAccelerated="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboardHidden"
+            android:configChanges="keyboardHidden"
             android:launchMode="singleTask">
 
             <intent-filter>
