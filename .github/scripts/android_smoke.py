@@ -248,6 +248,8 @@ def mods():
             "libssbu_pia_manager.nro", "libssbu_online_deluxe.nro"} <= installed
     assert any("sync" in name for name in installed) and mine not in installed
     assert listing(f"{skyline}/../../exefs"), "no loader"
+    menus = f"{files}/sdmc/ultimate/arcropolis/resources"
+    assert {"config.json", "ui"} <= listing(menus), "no menus of arcropolis"
     assert listing(f"{skyline}.backup_*/plugins") == {mine}
     assert not listing(f"{files}/cache/smash_mods"), "left the downloads behind"
     print("ok: mods installed, the others in a backup", flush=True)

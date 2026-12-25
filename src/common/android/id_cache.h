@@ -40,6 +40,7 @@ jmethodID GetExitEmulationActivity();
 jmethodID GetOnEmulationStarted();
 jmethodID GetOnEmulationStopped();
 jmethodID GetOnProgramChanged();
+jmethodID GetOnGameError();
 
 jclass GetGameClass();
 jmethodID GetGameConstructor();

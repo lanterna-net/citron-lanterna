@@ -20,6 +20,7 @@ static jmethodID s_disk_cache_load_progress;
 static jmethodID s_on_emulation_started;
 static jmethodID s_on_emulation_stopped;
 static jmethodID s_on_program_changed;
+static jmethodID s_on_game_error;
 
 static jclass s_game_class;
 static jmethodID s_game_constructor;
@@ -150,6 +151,10 @@ jmethodID GetOnEmulationStopped() {
 
 jmethodID GetOnProgramChanged() {
     return s_on_program_changed;
+}
+
+jmethodID GetOnGameError() {
+    return s_on_game_error;
 }
 
 jclass GetGameClass() {
@@ -423,6 +428,8 @@ jint JNI_OnLoad(JavaVM* vm, void* reserved) {
         env->GetStaticMethodID(s_native_library_class, "onEmulationStopped", "(I)V");
     s_on_program_changed =
         env->GetStaticMethodID(s_native_library_class, "onProgramChanged", "(I)V");
+    s_on_game_error = env->GetStaticMethodID(s_native_library_class, "onGameError",
+                                             "(Ljava/lang/String;Ljava/lang/String;)V");
 
     const jclass game_class = env->FindClass("org/citron/citron_emu/model/Game");
     s_game_class = reinterpret_cast<jclass>(env->NewGlobalRef(game_class));

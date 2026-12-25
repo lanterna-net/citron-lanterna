@@ -7883,6 +7883,16 @@ GMainWindow::SsbuModInstallOutcome GMainWindow::InstallSsbuSkylineModsBlocking(
                                               std::filesystem::copy_options::recursive |
                                                   std::filesystem::copy_options::overwrite_existing,
                                               copy_ec);
+                        // The menus of arcropolis, which go in the root of the card.
+                        const auto ultimate_dir = source_dir.parent_path() / "ultimate";
+                        if (!copy_ec && !only_exefs &&
+                            std::filesystem::exists(ultimate_dir, rm_ec)) {
+                            std::filesystem::copy(
+                                ultimate_dir, sdmc_root / "ultimate",
+                                std::filesystem::copy_options::recursive |
+                                    std::filesystem::copy_options::overwrite_existing,
+                                copy_ec);
+                        }
                         ok = !copy_ec;
                         if (!ok) {
                             fail_reason = "failed to merge archive into SD card: " + copy_ec.message();

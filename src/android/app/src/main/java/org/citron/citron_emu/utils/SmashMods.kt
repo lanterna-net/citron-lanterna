@@ -38,13 +38,16 @@ object SmashMods {
         "libssbu_pia_manager.nro", "libssbusync.nro"
     )
 
-    private const val SKYLINE = "contents/$TITLE_ID/romfs/skyline"
-    private val atmosphere get() = File(DirectoryInitialization.userDirectory, "sdmc/atmosphere")
-    private val skyline get() = File(atmosphere, SKYLINE)
+    private const val GAME = "atmosphere/contents/$TITLE_ID"
+    private const val SKYLINE = "$GAME/romfs/skyline"
+    private val sdmc get() = File(DirectoryInitialization.userDirectory, "sdmc")
+    private val skyline get() = File(sdmc, SKYLINE)
 
     fun isSmash(programId: String) = programId.toLongOrNull() == PROGRAM_ID
 
-    fun isInstalled() = File(skyline, "plugins/libssbu_online_deluxe.nro").exists()
+    // An early version left out the menus of arcropolis: that one needs installing again.
+    fun isInstalled() = File(skyline, "plugins/libssbu_online_deluxe.nro").exists() &&
+        File(sdmc, "ultimate/arcropolis/resources/config.json").exists()
 
     fun otherMods(): List<String> =
         File(skyline, "plugins").list().orEmpty()
@@ -88,12 +91,17 @@ object SmashMods {
         }
         // ozone.zip has just the game's exefs folder, without the path to it.
         if (File(folder, "exefs").isDirectory) {
-            folder.copyRecursively(File(ready, "contents/$TITLE_ID"), overwrite = true)
+            folder.copyRecursively(File(ready, GAME), overwrite = true)
             return
         }
         val source = folder.walk().firstOrNull { it.isDirectory && it.name == "atmosphere" }
             ?: throw IOException("${zip.name} has no atmosphere folder")
-        source.copyRecursively(ready, overwrite = true)
+        source.copyRecursively(File(ready, "atmosphere"), overwrite = true)
+        // The menus of arcropolis, which go in the root of the card.
+        val ultimate = File(source.parentFile, "ultimate")
+        if (ultimate.isDirectory) {
+            ultimate.copyRecursively(File(ready, "ultimate"), overwrite = true)
+        }
     }
 
     private fun replaceMods(ready: File, keepOthers: Boolean): File? {
@@ -109,7 +117,7 @@ object SmashMods {
                 backup.copyRecursively(skyline)
                 File(skyline, "plugins/$OLD_OVERCLOCK").delete()
             }
-            ready.copyRecursively(atmosphere, overwrite = true)
+            ready.copyRecursively(sdmc, overwrite = true)
         } catch (e: IOException) {
             skyline.deleteRecursively()
             backup?.renameTo(skyline)

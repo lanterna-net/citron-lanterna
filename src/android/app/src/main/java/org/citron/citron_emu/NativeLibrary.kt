@@ -12,10 +12,12 @@ import android.view.Surface
 import android.view.View
 import android.widget.TextView
 import androidx.annotation.Keep
+import androidx.fragment.app.DialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.lang.ref.WeakReference
 import org.citron.citron_emu.activities.EmulationActivity
 import org.citron.citron_emu.fragments.CoreErrorDialogFragment
+import org.citron.citron_emu.fragments.MessageDialogFragment
 import org.citron.citron_emu.utils.DocumentsTree
 import org.citron.citron_emu.utils.FileUtil
 import org.citron.citron_emu.utils.Log
@@ -313,6 +315,34 @@ object NativeLibrary {
             alert.show()
             (alert.findViewById<View>(android.R.id.message) as TextView).movementMethod =
                 LinkMovementMethod.getInstance()
+        }
+    }
+
+    /**
+     * Shows the error that the game reports, which goes on without waiting for the player.
+     * @param code Empty when it is a notice and not an error
+     */
+    @Keep
+    @JvmStatic
+    fun onGameError(code: String, message: String) {
+        val activity = sEmulationActivity.get() ?: return
+        activity.runOnUiThread {
+            val manager = activity.supportFragmentManager
+            if (manager.isStateSaved) {
+                return@runOnUiThread
+            }
+            // Only the last one, in case the game keeps trying.
+            (manager.findFragmentByTag("gameError") as? DialogFragment)?.dismiss()
+            MessageDialogFragment.newInstance(
+                titleString = if (code.isEmpty()) {
+                    ""
+                } else {
+                    activity.getString(R.string.game_error_code, code)
+                },
+                descriptionString = message.trim().replace("\n", "<br>").ifEmpty {
+                    activity.getString(R.string.game_error_description)
+                }
+            ).show(manager, "gameError")
         }
     }
 

@@ -453,6 +453,8 @@
     <string name="system_archive_general">Un archivo del sistema</string>
     <string name="save_load_error">Error de Guardado/Carga</string>
     <string name="fatal_error">Error fatal</string>
+    <string name="game_error_code">Código de error: %1$s</string>
+    <string name="game_error_description">El juego avisó de un error.</string>
     <string name="fatal_error_message">Ocurrió un error fatal. Consulte el registro para obtener más detalles.\nContinuar con la emulación puede provocar bloqueos y errores.</string>
     <string name="performance_warning">¡Desactivar esta configuración reducirá significativamente el rendimiento de la emulación!  Para obtener la mejor experiencia, se recomienda dejar esta configuración habilitada.</string>
     <string name="device_memory_inadequate">RAM de dispositivo: %1$s\nRecomendado: %2$s</string>

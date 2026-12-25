@@ -90,6 +90,45 @@
 
 namespace {
 
+class AndroidErrorApplet final : public Core::Frontend::ErrorApplet {
+public:
+    void Close() const override {}
+
+    void ShowError(Result error, FinishedCallback finished) const override {
+        Show(error, {}, finished);
+    }
+
+    void ShowErrorWithTimestamp(Result error, std::chrono::seconds,
+                                FinishedCallback finished) const override {
+        Show(error, {}, finished);
+    }
+
+    void ShowCustomErrorText(Result error, std::string main_text, std::string detail_text,
+                             FinishedCallback finished) const override {
+        Show(error, fmt::format("{}\n\n{}", main_text, detail_text), finished);
+    }
+
+private:
+    static void Show(Result error, const std::string& text, const FinishedCallback& finished) {
+        const auto code = error == ResultSuccess
+                              ? std::string{}
+                              : fmt::format("{:04}-{:04}", static_cast<u32>(error.GetModule()) + 2000,
+                                            error.GetDescription());
+        LOG_ERROR(Frontend, "The game shows an error: {} {}", code, text);
+
+        JNIEnv* env = Common::Android::GetEnvForThread();
+        const auto jcode = Common::Android::ToJString(env, code);
+        const auto jtext = Common::Android::ToJString(env, text);
+        env->CallStaticVoidMethod(Common::Android::GetNativeLibraryClass(),
+                                  Common::Android::GetOnGameError(), jcode, jtext);
+        env->DeleteLocalRef(jcode);
+        env->DeleteLocalRef(jtext);
+
+        // The game waits for the answer: without it, the screen stays black.
+        finished();
+    }
+};
+
 std::function<bool(size_t, size_t)> CreateLongProgressCallback(JNIEnv* env, jobject jcallback) {
     if (jcallback == nullptr) {
         return [](size_t, size_t) { return true; };
@@ -449,7 +488,7 @@ Core::SystemResultStatus EmulationSession::InitializeEmulation(const std::string
     m_system.SetFrontendAppletSet({
         nullptr,                     // Amiibo Settings
         nullptr,                     // Controller Selector
-        nullptr,                     // Error Display
+        std::make_unique<AndroidErrorApplet>(), // Error Display
         nullptr,                     // Mii Editor
         nullptr,                     // Parental Controls
         nullptr,                     // Photo Viewer
