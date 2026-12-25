@@ -22,6 +22,11 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #endif
+#ifdef __ANDROID__
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 namespace Network {
 
@@ -120,6 +125,16 @@ std::vector<NetworkInterface> GetAvailableNetworkInterfaces() {
 
         u32 gateway{};
 
+#ifdef __ANDROID__
+        // Apps may not read the routing table; trying only floods the log.
+        result.emplace_back(NetworkInterface{
+            .name{ifa->ifa_name},
+            .ip_address{Common::BitCast<struct sockaddr_in>(*ifa->ifa_addr).sin_addr},
+            .subnet_mask{Common::BitCast<struct sockaddr_in>(*ifa->ifa_netmask).sin_addr},
+            .gateway{in_addr{.s_addr = gateway}}});
+        continue;
+#endif
+
         std::ifstream file{"/proc/net/route"};
         if (!file.is_open()) {
             LOG_ERROR(Network, "Failed to open \"/proc/net/route\"");
@@ -187,6 +202,28 @@ std::vector<NetworkInterface> GetAvailableNetworkInterfaces() {
 
 #endif
 
+#ifdef __ANDROID__
+// The address this phone reaches the internet from. Wi-Fi and mobile data can be up together, and
+// the first interface in the list may be the one that is not in use. Connecting a UDP socket only
+// asks the kernel for the route; nothing is sent.
+static u32 GetDefaultRouteAddress() {
+    const int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) {
+        return 0;
+    }
+    sockaddr_in remote{};
+    remote.sin_family = AF_INET;
+    remote.sin_port = htons(53);
+    inet_pton(AF_INET, Settings::values.lanterna_server_ip.GetValue().c_str(), &remote.sin_addr);
+    sockaddr_in local{};
+    socklen_t size = sizeof(local);
+    const bool ok = connect(fd, reinterpret_cast<sockaddr*>(&remote), sizeof(remote)) == 0 &&
+                    getsockname(fd, reinterpret_cast<sockaddr*>(&local), &size) == 0;
+    close(fd);
+    return ok ? local.sin_addr.s_addr : 0;
+}
+#endif
+
 std::optional<NetworkInterface> GetSelectedNetworkInterface() {
     // If airplane mode is enabled, return no interface (similar to Switch's airplane mode)
     if (Settings::values.airplane_mode.GetValue()) {
@@ -206,6 +243,15 @@ std::optional<NetworkInterface> GetSelectedNetworkInterface() {
         });
 
     if (res == network_interfaces.end()) {
+#ifdef __ANDROID__
+        const auto in_use = std::ranges::find_if(
+            network_interfaces, [address = GetDefaultRouteAddress()](const auto& iface) {
+                return iface.ip_address.s_addr == address;
+            });
+        if (in_use != network_interfaces.end()) {
+            return *in_use;
+        }
+#endif
         static bool print_error = true;
         if (print_error) {
             LOG_INFO(Network, "Selected interface \"{}\" not explicitly set or found; using primary interface \"{}\"",

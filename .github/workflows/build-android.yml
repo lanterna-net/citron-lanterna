@@ -40,6 +40,10 @@ jobs:
         with:
           submodules: recursive
 
+      # vcpkg looks its ports up in its own history.
+      - name: Fetch the vcpkg history
+        run: git -C externals/vcpkg fetch --quiet --unshallow
+
       - id: hash
         run: echo "git_hash=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 

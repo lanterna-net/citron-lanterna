@@ -27,6 +27,7 @@ import androidx.navigation.findNavController
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.transition.MaterialSharedAxis
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.citron.citron_emu.BuildConfig
 import org.citron.citron_emu.HomeNavigationDirections
 import org.citron.citron_emu.NativeLibrary
@@ -42,6 +43,7 @@ import org.citron.citron_emu.model.HomeViewModel
 import org.citron.citron_emu.ui.main.MainActivity
 import org.citron.citron_emu.utils.FileUtil
 import org.citron.citron_emu.utils.GpuDriverHelper
+import org.citron.citron_emu.utils.Lanterna
 import org.citron.citron_emu.utils.Log
 import org.citron.citron_emu.utils.ViewUtils.updateMargins
 
@@ -75,6 +77,19 @@ class HomeSettingsFragment : Fragment() {
         mainActivity = requireActivity() as MainActivity
 
         val optionsList: MutableList<HomeSetting> = mutableListOf<HomeSetting>().apply {
+            add(
+                HomeSetting(
+                    R.string.lanterna,
+                    R.string.lanterna_description,
+                    R.drawable.ic_lanterna,
+                    {
+                        exitTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
+                        binding.root.findNavController()
+                            .navigate(R.id.action_homeSettingsFragment_to_lanternaFragment)
+                    },
+                    details = MutableStateFlow(Lanterna.getUsername())
+                )
+            )
             add(
                 HomeSetting(
                     R.string.advanced_settings,

@@ -367,6 +367,14 @@ LoginResult ReadSignIn(const std::string& body) {
 
 } // Anonymous namespace
 
+std::string Base64Encode(std::span<const u8> data) {
+    return Base64StdEncode(data);
+}
+
+std::vector<u8> Base64Decode(std::string_view text) {
+    return Base64StdDecode(text);
+}
+
 std::string BaseUrl() {
     static const std::string url = [] {
         const char* env = std::getenv("LANTERNA_API");
@@ -501,6 +509,7 @@ LoginResult SignInWithPassword(const std::string& email, const std::string& pass
         out.error = "Could not reach the Lanterna account server.";
         return out;
     }
+    out.status = result->status;
     if (result->status != 200) {
         // The server explains itself in French.
         switch (result->status) {
@@ -520,7 +529,9 @@ LoginResult SignInWithPassword(const std::string& email, const std::string& pass
         return out;
     }
     // /api/login answers with the same account + nex_token as the OAuth token exchange.
-    return ReadSignIn(result->body);
+    out = ReadSignIn(result->body);
+    out.status = result->status;
+    return out;
 }
 
 OnlineStatus GetOnlineStatus() {

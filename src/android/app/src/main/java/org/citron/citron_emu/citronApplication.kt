@@ -12,6 +12,8 @@ import java.io.File
 import org.citron.citron_emu.utils.DirectoryInitialization
 import org.citron.citron_emu.utils.DocumentsTree
 import org.citron.citron_emu.utils.GpuDriverHelper
+import org.citron.citron_emu.utils.Lanterna
+import org.citron.citron_emu.utils.LanternaVisibility
 import org.citron.citron_emu.utils.Log
 
 fun Context.getPublicFilesDir(): File = getExternalFilesDir(null) ?: filesDir
@@ -43,6 +45,9 @@ class CitronApplication : Application() {
         Log.logDeviceInfo()
 
         createNotificationChannels()
+
+        Lanterna.startSync()
+        registerActivityLifecycleCallbacks(LanternaVisibility)
     }
 
     companion object {

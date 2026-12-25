@@ -13,16 +13,14 @@ add_library(citron-android SHARED
     android_config.cpp
     android_config.h
     native_input.cpp
+    native_lanterna.cpp
 )
 
 set_property(TARGET citron-android PROPERTY IMPORTED_LOCATION ${FFmpeg_LIBRARY_DIR})
 
-target_link_libraries(citron-android PRIVATE audio_core common core input_common frontend_common network Vulkan::Headers)
+target_link_libraries(citron-android PRIVATE audio_core common core input_common frontend_common network Vulkan::Headers
+                                             web_service nlohmann_json::nlohmann_json)
 target_link_libraries(citron-android PRIVATE android camera2ndk EGL glad jnigraphics log)
-if (ENABLE_WEB_SERVICE)
-    target_compile_definitions(citron-android PRIVATE -DENABLE_WEB_SERVICE)
-    target_link_libraries(citron-android PRIVATE web_service)
-endif()
 if (ARCHITECTURE_arm64)
     target_link_libraries(citron-android PRIVATE adrenotools)
 endif()

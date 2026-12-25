@@ -10,6 +10,10 @@
             domain="external"
             path="./log/" />
 
+        <exclude
+            domain="external"
+            path="./config/lanterna_account.txt" />
+
         <include
             domain="external"
             path="." />
@@ -29,6 +33,10 @@
         <exclude
             domain="external"
             path="./log/" />
+
+        <exclude
+            domain="external"
+            path="./config/lanterna_account.txt" />
 
         <include
             domain="external"

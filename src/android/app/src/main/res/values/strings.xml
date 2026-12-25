@@ -1360,4 +1360,41 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     <string name="crt_mask_aperture">Aperture Grille</string>
     <string name="crt_mask_shadow">Shadow Mask</string>
 
+    <!-- Lanterna -->
+    <string name="lanterna" translatable="false">Lanterna</string>
+    <string name="lanterna_description">Play online and see your friends</string>
+    <string name="lanterna_back">Back</string>
+    <string name="lanterna_sign_in_title">Light your lantern</string>
+    <string name="lanterna_sign_in_description">Sign in with your Lanterna account to play online.</string>
+    <string name="lanterna_email">E-mail</string>
+    <string name="lanterna_password">Password</string>
+    <string name="lanterna_sign_in">Sign in</string>
+    <string name="lanterna_signing_in">Signing in…</string>
+    <string name="lanterna_create_account">Create an account</string>
+    <string name="lanterna_sign_out">Sign out</string>
+    <string name="lanterna_hello">Hi, %1$s</string>
+    <string name="lanterna_friend_code">Friend code</string>
+    <string name="lanterna_copy">Copy</string>
+    <string name="lanterna_friends">Friends</string>
+    <string name="lanterna_no_friends">No friends yet. Add one with their friend code.</string>
+    <string name="lanterna_requests">Friend requests</string>
+    <string name="lanterna_wants_to_be_friends">Wants to be your friend</string>
+    <string name="lanterna_offline">Offline</string>
+    <string name="lanterna_online">Online</string>
+    <string name="lanterna_playing">Playing %1$s</string>
+    <string name="lanterna_accept">Accept %1$s</string>
+    <string name="lanterna_decline">Decline %1$s</string>
+    <string name="lanterna_remove">Remove %1$s</string>
+    <string name="lanterna_remove_description">You will stop being friends on Lanterna, also on your console.</string>
+    <string name="lanterna_add_friend_code">A friend\'s code</string>
+    <string name="lanterna_add">Add</string>
+    <string name="lanterna_request_sent">Friend request sent</string>
+    <string name="lanterna_error_empty">Enter your e-mail and your password.</string>
+    <string name="lanterna_error_network">Could not reach Lanterna. Check your connection and try again.</string>
+    <string name="lanterna_error_password">Wrong e-mail or password.</string>
+    <string name="lanterna_error_blocked">This account can\'t sign in right now. Ask for help on Discord.</string>
+    <string name="lanterna_error_too_many">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="lanterna_error_server">The server could not sign you in. Try again in a moment.</string>
+    <string name="lanterna_error_friend">That did not work. Check the code or your connection and try again.</string>
+
 </resources>

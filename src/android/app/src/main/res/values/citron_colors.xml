@@ -34,4 +34,15 @@
     <color name="citron_ea_background_start">#99FFE1</color>
     <color name="citron_ea_background_end">#76C5FF</color>
 
+    <!-- Lanterna: indigo night, amber light -->
+    <color name="lanterna_night">#232A5C</color>
+    <color name="lanterna_surface">#0E1222</color>
+    <color name="lanterna_surface_high">#1B2140</color>
+    <color name="lanterna_text">#F3EFE6</color>
+    <color name="lanterna_text_soft">#A9AECB</color>
+    <color name="lanterna_amber">#FFB547</color>
+    <color name="lanterna_on_amber">#14182E</color>
+    <color name="lanterna_outline">#5A639B</color>
+    <color name="lanterna_error">#FF9AA8</color>
+
 </resources>

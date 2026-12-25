@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "common/common_types.h"
 
@@ -34,6 +35,7 @@ std::string DismissGameInvitation(const std::string& id);
 
 struct LoginResult {
     bool ok = false;
+    int status = 0;          // HTTP status; 0 when the server could not be reached.
     std::string error;       // Set when ok is false.
     u64 pid = 0;
     std::string username;
@@ -48,6 +50,10 @@ struct OnlineStatus {
     std::string reason;      // unknown | disabled | unverified | discord_unlinked | elsewhere
     std::string message;     // Human-readable text for the reason.
 };
+
+// Standard base64, the encoding every picture and binary field of the API uses.
+std::string Base64Encode(std::span<const u8> data);
+std::vector<u8> Base64Decode(std::string_view text);
 
 // The API base url. LANTERNA_API overrides it; only https or loopback is accepted, because this
 // request carries the account token.

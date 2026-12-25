@@ -48,4 +48,22 @@
         <item name="android:enforceNavigationBarContrast">false</item>
     </style>
 
+    <!-- The Lanterna screen looks the same in every theme of the app -->
+    <style name="ThemeOverlay.Citron.Lanterna" parent="">
+        <item name="colorPrimary">@color/lanterna_amber</item>
+        <item name="colorOnPrimary">@color/lanterna_on_amber</item>
+        <item name="colorPrimaryContainer">@color/lanterna_amber</item>
+        <item name="colorOnPrimaryContainer">@color/lanterna_on_amber</item>
+        <item name="colorSurface">@color/lanterna_surface</item>
+        <item name="colorOnSurface">@color/lanterna_text</item>
+        <item name="colorSurfaceVariant">@color/lanterna_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/lanterna_text_soft</item>
+        <item name="colorOutline">@color/lanterna_outline</item>
+        <item name="colorError">@color/lanterna_error</item>
+        <item name="colorControlNormal">@color/lanterna_text</item>
+        <item name="colorControlActivated">@color/lanterna_amber</item>
+        <item name="android:textColorPrimary">@color/lanterna_text</item>
+        <item name="android:textColorSecondary">@color/lanterna_text_soft</item>
+    </style>
+
 </resources>
