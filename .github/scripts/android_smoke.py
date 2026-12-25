@@ -346,6 +346,8 @@ def main():
             break
         time.sleep(3)
     print("abis:", shell("getprop ro.product.cpu.abilist").strip(), flush=True)
+    # The launcher of the emulator hangs at times, and its notice covers the app.
+    shell("settings put global hide_error_dialogs 1")
     adb("install", "--abi", "arm64-v8a", "-r", apk)
 
     # Skip the first-time guide.
