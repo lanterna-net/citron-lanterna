@@ -303,6 +303,9 @@ def looks():
     tap("Close", 180)
     find("Juego de prueba")
     print("ok: the folder of games survives a restart", flush=True)
+
+
+def first_time():
     shell(f"am force-stop {APP}")
     shell(f"sed -i '/FirstApplicationLaunch/d' /data/data/{APP}/shared_prefs/{APP}_preferences.xml")
     launch()
@@ -401,6 +404,7 @@ def main():
     mods()
     looks()
     drivers()
+    first_time()
 
 
 try:
