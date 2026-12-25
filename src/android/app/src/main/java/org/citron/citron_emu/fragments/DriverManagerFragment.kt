@@ -224,37 +224,26 @@ class DriverManagerFragment : Fragment() {
             var gpu = ""
             val drivers = withContext(Dispatchers.IO) {
                 gpu = DriverCatalog.gpuName
-                try {
-                    DriverCatalog.generationOf(gpu)?.let { DriverCatalog.find(it) } ?: emptyList()
-                } catch (_: IOException) {
-                    null
-                }
+                DriverCatalog.generationOf(gpu)?.let { DriverCatalog.find(it) } ?: emptyList()
             }
             binding.buttonDownload.isEnabled = true
             binding.buttonDownload.setText(R.string.driver_find)
 
             val dialog = MaterialAlertDialogBuilder(requireContext())
-            when {
-                drivers == null ->
-                    dialog.setTitle(R.string.driver_find).setMessage(R.string.driver_find_failed)
-                        .setPositiveButton(android.R.string.ok, null)
-
-                drivers.isEmpty() ->
-                    dialog.setTitle(R.string.driver_find)
-                        .setMessage(getString(R.string.driver_find_none, gpu))
-                        .setPositiveButton(android.R.string.ok, null)
-
-                else -> {
-                    val names = drivers.mapIndexed { index, driver ->
-                        val size = MemoryUtil.bytesToSizeUnit(driver.asset.size.toFloat())
-                        val recommended =
-                            if (index == 0) " · " + getString(R.string.driver_recommended) else ""
-                        "${driver.name}$recommended\n${driver.author} · $size"
-                    }
-                    dialog.setTitle(getString(R.string.driver_for, gpu.replace("(TM) ", "")))
-                        .setItems(names.toTypedArray()) { _, index -> download(drivers[index]) }
-                        .setNegativeButton(android.R.string.cancel, null)
+            if (drivers.isEmpty()) {
+                dialog.setTitle(R.string.driver_find)
+                    .setMessage(getString(R.string.driver_find_none, gpu))
+                    .setPositiveButton(android.R.string.ok, null)
+            } else {
+                val names = drivers.mapIndexed { index, driver ->
+                    val size = MemoryUtil.bytesToSizeUnit(driver.asset.size.toFloat())
+                    val recommended =
+                        if (index == 0) " · " + getString(R.string.driver_recommended) else ""
+                    "${driver.name}$recommended\n${driver.author} · $size"
                 }
+                dialog.setTitle(getString(R.string.driver_for, gpu.replace("(TM) ", "")))
+                    .setItems(names.toTypedArray()) { _, index -> download(drivers[index]) }
+                    .setNegativeButton(android.R.string.cancel, null)
             }
             dialog.show()
         }

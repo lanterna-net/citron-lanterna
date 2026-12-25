@@ -17,8 +17,15 @@ object DriverCatalog {
         val author: String,
         val file: Regex,
         val generations: IntRange,
-        val count: Int
-    )
+        val count: Int,
+        // GitHub answers few questions per hour to each address, and phones share theirs: without
+        // the list there is still this one, which downloads the same way as any other.
+        val known: GitHub.Asset
+    ) {
+        fun entry(asset: GitHub.Asset) = file.matchEntire(asset.name)?.let {
+            Entry("Turnip ${it.groupValues[1]}", author, asset)
+        }
+    }
 
     // The best one for this emulator goes first: its author tests it with this family of emulators.
     private val sources = listOf(
@@ -27,14 +34,28 @@ object DriverCatalog {
             "MrPurple666",
             Regex("""turnip_mrpurple_(T\d+(?:v\d+)?)-toasted\.adpkg\.zip"""),
             6..8,
-            3
+            3,
+            GitHub.Asset(
+                "turnip_mrpurple_T31v2-toasted.adpkg.zip",
+                "https://github.com/MrPurple666/purple-turnip/releases/download/" +
+                    "vturnip_mrpurple_T31v2-toasted.adpkg/turnip_mrpurple_T31v2-toasted.adpkg.zip",
+                3493266,
+                "f49f0b19e69220e7bd799094cc44c60cdea7451330c9c0ed43fb802095bfd610"
+            )
         ),
         Source(
             "StevenMXZ/Adreno-Tools-Drivers",
             "StevenMXZ",
             Regex("""Turnip_v([\d.]+-R\d+)\.zip"""),
             6..7,
-            2
+            2,
+            GitHub.Asset(
+                "Turnip_v27.0.0-R4.zip",
+                "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/" +
+                    "v27-r4/Turnip_v27.0.0-R4.zip",
+                2588336,
+                "d4405b137f5938ee5de11f70a718bd81786d1607420e205d62ad35d63ea4aed6"
+            )
         )
     )
 
@@ -51,29 +72,18 @@ object DriverCatalog {
         Regex("""Adreno\D*([678])\d\d\b""").find(gpu)?.groupValues?.get(1)?.toInt()
 
     /** Network. The first one is the recommended one. */
-    fun find(generation: Int): List<Entry> {
-        val suitable = sources.filter { generation in it.generations }
-        var failure: IOException? = null
-        val entries = suitable.flatMap { source ->
-            try {
-                GitHub.releases(source.repo).mapNotNull { assets ->
-                    assets.firstNotNullOfOrNull { asset ->
-                        source.file.matchEntire(asset.name)?.let {
-                            Entry("Turnip ${it.groupValues[1]}", source.author, asset)
-                        }
-                    }
-                }.take(source.count)
+    fun find(generation: Int): List<Entry> =
+        sources.filter { generation in it.generations }.flatMap { source ->
+            val found = try {
+                GitHub.releases(source.repo)
+                    .mapNotNull { it.firstNotNullOfOrNull(source::entry) }
+                    .take(source.count)
             } catch (e: IOException) {
                 Log.warning("[DriverCatalog] ${source.repo}: ${e.message}")
-                failure = e
                 emptyList()
             }
+            found.ifEmpty { listOfNotNull(source.entry(source.known)) }
         }
-        if (entries.isEmpty()) {
-            throw failure ?: IOException("No drivers found")
-        }
-        return entries
-    }
 
     private fun readGpuName(): String {
         val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)

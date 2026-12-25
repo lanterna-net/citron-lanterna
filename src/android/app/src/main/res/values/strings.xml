@@ -1410,9 +1410,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     <string name="driver_for">Drivers for %1$s</string>
     <string name="driver_recommended">recommended</string>
     <string name="driver_downloading">Downloading driver…</string>
-    <string name="driver_find_failed">Could not get the list from GitHub. Check your connection, or try again in a while. Your current driver has not changed.</string>
     <string name="driver_find_none">There are no drivers to download for this GPU (%1$s). They are only for Adreno 600, 700 and 800.</string>
-    <string name="driver_download_failed">The driver could not be downloaded. Your current driver has not changed.</string>
+    <string name="driver_download_failed">The driver could not be downloaded. Check your connection. Your current driver has not changed.</string>
     <string name="smash_mods" translatable="false">SSBU Online Deluxe</string>
     <string name="smash_mods_description">Download the online mod and everything it needs from its authors, or update it</string>
     <string name="smash_mods_installed">Installed</string>
