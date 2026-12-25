@@ -138,6 +138,7 @@ class GamesViewModel : ViewModel() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 NativeConfig.addGameDir(gameDir)
+                NativeConfig.saveGlobalConfig()
                 getGameDirs(true)
             }
         }

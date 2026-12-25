@@ -254,8 +254,6 @@ def mods():
     tap("(?i)close|ok")
     time.sleep(2)
     shot("games")
-    launch()
-    tap("Close", 180)
     hold("Juego de prueba")
     time.sleep(1)
     shot("game")
@@ -267,13 +265,14 @@ def mods():
     find("Online Deluxe is ready", 240)
     assert listing(f"{skyline}/plugins") == installed | {mine}
     print("ok: mods updated, the others still there", flush=True)
+    tap("(?i)close|ok")
+    shell("input keyevent 4")
 
 
 def looks():
     # How everything looks at night, lying down and the first time.
     shell("cmd uimode night yes")
-    launch()
-    tap("Close", 180)
+    time.sleep(3)
     find("Juego de prueba")
     time.sleep(1)
     shot("night-games")
@@ -300,6 +299,10 @@ def looks():
     time.sleep(1)
     shot("night-game-wide")
     shell("settings put system user_rotation 0; cmd uimode night no")
+    launch()
+    tap("Close", 180)
+    find("Juego de prueba")
+    print("ok: the folder of games survives a restart", flush=True)
     shell(f"am force-stop {APP}")
     shell(f"sed -i '/FirstApplicationLaunch/d' /data/data/{APP}/shared_prefs/{APP}_preferences.xml")
     launch()
