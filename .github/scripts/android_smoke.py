@@ -183,7 +183,30 @@ def listing(folder):
     return set(shell(f"ls {folder}", check=False).split())
 
 
-def drivers_and_mods():
+def drivers():
+    files = f"/sdcard/Android/data/{APP}/files"
+    # Drivers: this makes the emulator look like a phone with an Adreno.
+    shell("setenforce 0; touch /dev/kgsl-3d0; chmod 666 /dev/kgsl-3d0", check=False)
+    shell("setprop debug.lanterna.gpu 'Adreno (TM) 750'")
+    launch()
+    tap("Close", 180)
+    tap("Settings")
+    tap("GPU driver manager")
+    time.sleep(2)
+    shot("drivers")
+    tap(":id/button_download")
+    tap("(?s)Turnip T.*recommended.*")
+    wait_for("the driver is downloaded",
+             lambda: any(name.endswith(".zip") for name in listing(f"{files}/gpu_drivers")), 180)
+    time.sleep(3)  # the progress window also has its name
+    find("(?i).*turnip.*", 30)
+    shot("drivers-installed")
+    tap(":id/button_download")
+    find("Drivers for Adreno 750")
+    shot("drivers-found")
+
+
+def mods():
     files = f"/sdcard/Android/data/{APP}/files"
     skyline = f"{files}/sdmc/atmosphere/contents/01006A800016E000/romfs/skyline"
     mine = "libmy_own_mod.nro"
@@ -203,8 +226,11 @@ def drivers_and_mods():
             adb("push", str(file), f"/sdcard/Games/{file.name}")
     launch()
     tap("Close", 180)
+    time.sleep(2)
     shot("games-empty")
     tap(":id/button_add_games")
+    wait_for("the folder picker opens", lambda: any(
+        n.get("package", "").endswith("documentsui") for n in nodes()))
     tap("Games")
     tap("(?i)use this folder")
     tap("(?i)allow")
@@ -226,10 +252,12 @@ def drivers_and_mods():
     assert not listing(f"{files}/cache/smash_mods"), "left the downloads behind"
     print("ok: mods installed, the others in a backup", flush=True)
     tap("(?i)close|ok")
+    time.sleep(2)
     shot("games")
     launch()
     tap("Close", 180)
     hold("Juego de prueba")
+    time.sleep(1)
     shot("game")
 
     # Again from the game, and now the player's own mods stay on.
@@ -240,32 +268,17 @@ def drivers_and_mods():
     assert listing(f"{skyline}/plugins") == installed | {mine}
     print("ok: mods updated, the others still there", flush=True)
 
-    # Drivers: this makes the emulator look like a phone with an Adreno.
-    shell("setenforce 0; touch /dev/kgsl-3d0; chmod 666 /dev/kgsl-3d0", check=False)
-    shell("setprop debug.lanterna.gpu 'Adreno (TM) 750'")
-    launch()
-    tap("Close", 180)
-    tap("Settings")
-    tap("GPU driver manager")
-    shot("drivers")
-    tap(":id/button_download")
-    tap("(?s)Turnip T.*recommended.*")
-    wait_for("the driver is downloaded",
-             lambda: any(name.endswith(".zip") for name in listing(f"{files}/gpu_drivers")), 180)
-    time.sleep(3)  # the progress window also has its name
-    find("(?i).*turnip.*", 30)
-    shot("drivers-installed")
-    tap(":id/button_download")
-    find("Drivers for Adreno 750")
-    shot("drivers-found")
 
+def looks():
     # How everything looks at night, lying down and the first time.
     shell("cmd uimode night yes")
     launch()
     tap("Close", 180)
     find("Juego de prueba")
+    time.sleep(1)
     shot("night-games")
     hold("Juego de prueba")
+    time.sleep(1)
     shot("night-game")
     shell("input keyevent 4")
     tap("Search")
@@ -284,6 +297,7 @@ def drivers_and_mods():
     time.sleep(2)
     shot("night-games-wide")
     hold("Juego de prueba")
+    time.sleep(1)
     shot("night-game-wide")
     shell("settings put system user_rotation 0; cmd uimode night no")
     shell(f"am force-stop {APP}")
@@ -302,6 +316,7 @@ def open_lanterna():
     launch()
     tap("Close", 180)  # "Encryption keys are missing": there are none here
     tap("Settings")
+    time.sleep(2)
     shot("settings")
     tap("Lanterna")
 
@@ -380,7 +395,9 @@ def main():
     assert PASSWORD not in shell(f"cat /sdcard/Android/data/{APP}/files/log/*", check=False)
 
     # 4. What the app downloads.
-    drivers_and_mods()
+    drivers()
+    mods()
+    looks()
 
 
 try:

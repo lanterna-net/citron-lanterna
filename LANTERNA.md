@@ -48,8 +48,14 @@ Vulkan**. Va mejor con un procesador Snapdragon de gama alta y 8 GB de RAM o má
    **correo** y **contraseña**. Ahí también están tu código de amigo, tus amigos y las solicitudes.
 4. Abre el juego y entra en el modo online, igual que en la PC.
 
-Todavía no están en Android el botón de instalar Online Deluxe ni las partidas en la nube. Para
-pedir ayuda: **Ajustes → Compartir registros de depuración**.
+- **Driver de la GPU** (Adreno 600, 700 y 800): **Ajustes → Explorador de drivers de GPU → Buscar
+  driver**. Los descarga del GitHub de sus autores.
+- **Online Deluxe** (en pruebas): la app lo ofrece cuando encuentra Smash. También está manteniendo
+  pulsado el juego → **SSBU Online Deluxe**. Si Smash no arranca, apaga **SDMC** en los extras del
+  juego.
+
+Todavía no están en Android las partidas en la nube. Para pedir ayuda: **Ajustes → Compartir
+registros de depuración**.
 
 ## Si algo falla
 

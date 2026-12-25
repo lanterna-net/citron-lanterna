@@ -33,7 +33,7 @@ class LanternView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         shader = RadialGradient(
             32f,
             38f,
-            44f,
+            34f,
             Color.argb(140, 0xFF, 0xB5, 0x47),
             Color.argb(0, 0xFF, 0xB5, 0x47),
             Shader.TileMode.CLAMP
@@ -86,7 +86,7 @@ class LanternView(context: Context, attrs: AttributeSet?) : View(context, attrs)
 
         val flicker = 0.93f + 0.05f * sin(t * 7.3f) + 0.03f * sin(t * 12.7f + 1f)
         glow.alpha = (255 * (light * flicker).coerceIn(0f, 1f)).toInt()
-        canvas.drawCircle(32f, 38f, 44f, glow)
+        canvas.drawCircle(32f, 38f, 34f, glow)
 
         // Sparks: each one repeats its own climb, only while there is light.
         paint.style = Paint.Style.FILL
