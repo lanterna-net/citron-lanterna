@@ -22,6 +22,9 @@
 #include <openssl/rand.h>
 #include <openssl/sha.h>
 #include <openssl/x509_vfy.h>
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
 
 #include "common/hex_util.h"
 #include "common/logging.h"
@@ -377,7 +380,14 @@ std::vector<u8> Base64Decode(std::string_view text) {
 
 std::string BaseUrl() {
     static const std::string url = [] {
+#ifdef __ANDROID__
+        // An app gets no environment variables; only adb can set a debug property.
+        char property[PROP_VALUE_MAX]{};
+        __system_property_get("debug.lanterna.api", property);
+        const char* env = property;
+#else
         const char* env = std::getenv("LANTERNA_API");
+#endif
         if (env && *env) {
             if (const auto sanitized = SanitizeBaseUrl(env)) {
                 return *sanitized;

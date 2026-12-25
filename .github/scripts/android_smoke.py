@@ -96,6 +96,9 @@ def find(what, timeout=60):
     end = time.time() + timeout
     while time.time() < end:
         for node in nodes():
+            if node.get("text") == "Wait":  # "... isn't responding": the emulator is slow
+                press(node)
+                break
             if what.startswith(":id/"):
                 if node.get("resource-id", "").endswith(what):
                     return node
@@ -107,9 +110,13 @@ def find(what, timeout=60):
     raise SystemExit(f"never saw {what!r}; on screen: {[t for t in texts if t]}")
 
 
-def tap(what, timeout=60):
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", find(what, timeout).get("bounds")))
+def press(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
     shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+
+
+def tap(what, timeout=60):
+    press(find(what, timeout))
 
 
 def write(field, text):
@@ -175,8 +182,7 @@ def main():
     threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", PORT), Server).serve_forever,
                      daemon=True).start()
     adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
-    shell("setenforce 0")
-    shell(f"setprop wrap.{APP} LANTERNA_API=http://127.0.0.1:{PORT}")
+    shell(f"setprop debug.lanterna.api http://127.0.0.1:{PORT}")
     open_lanterna()
     wait_for("the app talks to the pretend server", lambda: seen)
     write(":id/email", "nobody@example.com")

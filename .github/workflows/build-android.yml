@@ -8,7 +8,7 @@ on:
         required: false
 
 concurrency:
-  group: android-${{ github.ref }}-${{ inputs.test_run }}
+  group: android-${{ github.sha }}-${{ inputs.test_run }}
   cancel-in-progress: true
 
 env:
