@@ -35,6 +35,9 @@ object Lanterna {
 
     external fun getFriendCode(): String
 
+    /** Network. Milliseconds to the server and back; negative when it could not be reached. */
+    external fun ping(): Int
+
     /** Network. HTTP status of the answer: 200 signed in, 0 the server could not be reached. */
     external fun signIn(email: String, password: String): Int
 

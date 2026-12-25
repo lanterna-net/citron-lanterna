@@ -1389,6 +1389,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     <string name="lanterna_add_friend_code">A friend\'s code</string>
     <string name="lanterna_add">Add</string>
     <string name="lanterna_request_sent">Friend request sent</string>
+    <string name="lanterna_connecting">Looking for the server…</string>
+    <string name="lanterna_connected">Connected to Lanterna · %1$d ms</string>
     <string name="lanterna_error_empty">Enter your e-mail and your password.</string>
     <string name="lanterna_error_network">Could not reach Lanterna. Check your connection and try again.</string>
     <string name="lanterna_error_password">Wrong e-mail or password.</string>

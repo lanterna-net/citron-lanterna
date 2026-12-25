@@ -2,6 +2,10 @@ name: Build Citron (Android)
 
 on:
   workflow_dispatch:
+    inputs:
+      test_run:
+        description: Only test the APK that this earlier run built (its id)
+        required: false
 
 concurrency:
   group: android-${{ github.ref }}
@@ -17,6 +21,7 @@ jobs:
   # Fast check of the Kotlin side and the resources, without the 30+ minutes of C++.
   kotlin:
     name: Check Kotlin and resources
+    if: ${{ !inputs.test_run }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +37,7 @@ jobs:
 
   build-android:
     name: Build Android APK
+    if: ${{ !inputs.test_run }}
     runs-on: ubuntu-latest
     outputs:
       git_hash: ${{ steps.hash.outputs.git_hash }}
@@ -111,10 +117,51 @@ jobs:
           path: apk/*.apk
           compression-level: 0
 
-  release:
-    if: ${{ github.ref_name == 'main' }}
-    name: Release
+  test:
+    name: Try the APK on an emulator
     needs: [build-android]
+    if: ${{ !cancelled() && (inputs.test_run || needs.build-android.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: citron-lanterna-android
+          path: apk
+          run-id: ${{ inputs.test_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The image translates arm64, which is all the APK has.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 6144M
+          disk-size: 8G
+          enable-hw-keyboard: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: python3 .github/scripts/android_smoke.py apk/*.apk screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screenshots
+          path: screenshots
+
+  release:
+    if: ${{ github.ref_name == 'main' && !inputs.test_run }}
+    name: Release
+    needs: [build-android, test]
     permissions:
       contents: write
     runs-on: ubuntu-latest

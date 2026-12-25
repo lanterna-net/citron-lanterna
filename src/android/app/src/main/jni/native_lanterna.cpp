@@ -276,6 +276,10 @@ jstring Java_org_citron_citron_1emu_utils_Lanterna_getFriends(JNIEnv* env, jobje
         env, out.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
 }
 
+jint Java_org_citron_citron_1emu_utils_Lanterna_ping(JNIEnv* env, jobject instance) {
+    return Api::PingBackend().value_or(-1);
+}
+
 jboolean Java_org_citron_citron_1emu_utils_Lanterna_addFriend(JNIEnv* env, jobject instance,
                                                               jstring jcode) {
     return Finish(Api::AddFriendByCode(Common::Android::GetJString(env, jcode)));

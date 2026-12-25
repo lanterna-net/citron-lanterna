@@ -51,6 +51,17 @@
                 android:layout_height="210dp"
                 android:importantForAccessibility="no" />
 
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/text_connection"
+                style="@style/TextAppearance.Material3.BodySmall"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="24dp"
+                android:layout_marginBottom="20dp"
+                android:gravity="center_horizontal"
+                android:text="@string/lanterna_connecting"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
             <LinearLayout
                 android:id="@+id/sign_in_form"
                 android:layout_width="match_parent"

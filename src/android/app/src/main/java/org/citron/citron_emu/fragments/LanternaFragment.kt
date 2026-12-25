@@ -97,6 +97,15 @@ class LanternaFragment : Fragment() {
         setInsets()
 
         viewLifecycleOwner.lifecycleScope.launch {
+            val ms = withContext(Dispatchers.IO) { Lanterna.ping() }
+            binding.textConnection.text = if (ms < 0) {
+                getString(R.string.lanterna_error_network)
+            } else {
+                getString(R.string.lanterna_connected, ms)
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     showAccount()
