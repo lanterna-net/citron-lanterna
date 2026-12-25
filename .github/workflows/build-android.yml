@@ -95,6 +95,12 @@ jobs:
           key: android-ccache-${{ github.run_id }}
           restore-keys: android-ccache-
 
+      # The libraries vcpkg builds from source; they rarely change.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: android-vcpkg-${{ hashFiles('vcpkg.json') }}
+
       - name: Build APK
         working-directory: src/android
         run: |

@@ -147,9 +147,14 @@ def wait_for(description, test, timeout=60):
 
 
 def main():
-    adb("root")
-    adb("wait-for-device")
+    for _ in range(20):  # the emulator may still be settling
+        adb("root", check=False)
+        adb("wait-for-device")
+        if shell("id -u", check=False).strip() == "0":
+            break
+        time.sleep(3)
     print("abis:", shell("getprop ro.product.cpu.abilist").strip(), flush=True)
+    shell("settings put secure show_ime_with_hard_keyboard 0")  # it would cover the buttons
     adb("install", "--abi", "arm64-v8a", "-r", apk)
 
     # Skip the first-time guide.
