@@ -4,6 +4,7 @@
 package org.citron.citron_emu.ui
 
 import android.content.SharedPreferences
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -27,6 +28,11 @@ import org.citron.citron_emu.model.HomeViewModel
 import org.citron.citron_emu.utils.ViewUtils.setVisible
 import org.citron.citron_emu.utils.ViewUtils.updateMargins
 import org.citron.citron_emu.utils.collect
+import androidx.navigation.findNavController
+import org.citron.citron_emu.ui.main.MainActivity
+import org.citron.citron_emu.utils.Lanterna
+import org.citron.citron_emu.utils.ViewUtils.animateEntrance
+import org.citron.citron_emu.views.LanternView
 
 class GamesFragment : Fragment() {
     private var _binding: FragmentGamesBinding? = null
@@ -76,6 +82,17 @@ class GamesFragment : Fragment() {
         }
         updateToggleButton()
 
+        binding.lantern.target = LanternView.LIT
+        binding.buttonAddGames.setOnClickListener {
+            (requireActivity() as MainActivity).getGamesDirectory
+                .launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).data)
+        }
+        // The lantern is lit while the player is signed in.
+        binding.buttonLanterna.imageAlpha = if (Lanterna.isLinked()) 255 else 110
+        binding.buttonLanterna.setOnClickListener {
+            it.findNavController().navigate(R.id.lanternaFragment)
+        }
+
         binding.swipeRefresh.apply {
             setOnRefreshListener {
                 // Use the progress bar for the potentially long-running game scan.
@@ -86,13 +103,16 @@ class GamesFragment : Fragment() {
 
         gamesViewModel.isReloading.collect(viewLifecycleOwner) {
             binding.scanProgress.setVisible(it)
-            binding.noticeText.setVisible(
-                visible = gamesViewModel.games.value.isEmpty() && !it,
-                gone = false
-            )
+            binding.layoutEmpty.setVisible(gamesViewModel.games.value.isEmpty() && !it)
         }
         gamesViewModel.games.collect(viewLifecycleOwner) {
-            gameAdapter.submitList(it)
+            gameAdapter.submitList(it) {
+                // Only once: this list is opened many times a day.
+                if (it.isNotEmpty() && !gamesViewModel.listEntered) {
+                    gamesViewModel.listEntered = true
+                    _binding?.gridGames?.animateEntrance()
+                }
+            }
             SmashModsDialog.offerOnce(this, it)
         }
         gamesViewModel.shouldSwapData.collect(
@@ -174,13 +194,12 @@ class GamesFragment : Fragment() {
                 resources.getDimensionPixelSize(R.dimen.spacing_navigation_rail)
 
             binding.gridGames.updatePadding(
-                top = barInsets.top + extraListSpacing,
                 bottom = barInsets.bottom + spacingNavigation + extraListSpacing
             )
 
             binding.swipeRefresh.setProgressViewEndTarget(
                 false,
-                barInsets.top + resources.getDimensionPixelSize(R.dimen.spacing_refresh_end)
+                resources.getDimensionPixelSize(R.dimen.spacing_refresh_end)
             )
 
             val leftInsets = barInsets.left + cutoutInsets.left
@@ -193,18 +212,14 @@ class GamesFragment : Fragment() {
 
             binding.scanProgress.updateMargins(
                 left = left,
-                top = barInsets.top,
                 right = right
             )
-
-            binding.noticeText.updatePadding(bottom = spacingNavigation)
-
-            val toggleSpacing = resources.getDimensionPixelSize(R.dimen.spacing_med)
-            binding.btnViewToggle.updateMargins(
-                left = leftInsets + toggleSpacing,
-                top = barInsets.top + toggleSpacing,
-                right = rightInsets + toggleSpacing
+            binding.layoutHeader.updateMargins(left = left, right = right)
+            binding.layoutHeader.updatePadding(
+                top = barInsets.top + resources.getDimensionPixelSize(R.dimen.spacing_med)
             )
+
+            binding.layoutEmpty.updatePadding(bottom = barInsets.bottom + spacingNavigation)
 
             windowInsets
         }

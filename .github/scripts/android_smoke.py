@@ -3,18 +3,22 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 """Opens the APK on a connected emulator, checks that it reaches the real server and then walks
-through the Lanterna screen against a pretend account server. No real account is used.
+through the Lanterna screen against a pretend account server. No real account is used. Then it
+installs a driver and the Online Deluxe mods for a pretend game, from the GitHub of their authors.
 
     android_smoke.py <apk> <folder for the screenshots>
 """
 
 import json
 import re
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import xml.etree.ElementTree as ET
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -137,14 +141,165 @@ def shot(name):
     print("screenshot:", name, flush=True)
 
 
+def pretend_game(name, program_id, color):
+    """A homebrew file with a name, an id and a picture, and no code."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + \
+            struct.pack(">I", zlib.crc32(kind + data))
+
+    size = 128
+    rows = b"".join(b"\0" + b"".join(bytes(c * (2 * size - x - y) // (2 * size) for c in color)
+                                     for x in range(size)) for y in range(size))
+    icon = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) \
+        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    nacp = bytearray(0x4000)
+    for language in range(16):
+        nacp[language * 0x300:language * 0x300 + len(name.encode())] = name.encode()
+        nacp[language * 0x300 + 0x200:language * 0x300 + 0x208] = b"Lanterna"
+    nacp[0x3060:0x3063] = b"1.0"
+    nacp[0x3078:0x3080] = struct.pack("<Q", program_id)  # the save data owner
+    nacp[0x3038:0x3040] = struct.pack("<Q", program_id)  # the presence group
+    header = bytearray(0x80)
+    header[0x10:0x14] = b"NRO0"
+    header[0x18:0x1C] = struct.pack("<I", len(header))
+    sections = struct.pack("<QQQQQQ", 0x38, len(icon), 0x38 + len(icon), len(nacp), 0, 0)
+    return bytes(header) + b"ASET" + bytes(4) + sections + icon + bytes(nacp)
+
+
+def launch():
+    shell(f"am force-stop {APP}")
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+
+
+def hold(what):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", find(what).get("bounds")))
+    x, y = (x1 + x2) // 2, (y1 + y2) // 2
+    shell(f"input swipe {x} {y} {x} {y} 900")
+    find(":id/button_start")
+
+
+def listing(folder):
+    return set(shell(f"ls {folder}", check=False).split())
+
+
+def drivers_and_mods():
+    files = f"/sdcard/Android/data/{APP}/files"
+    skyline = f"{files}/sdmc/atmosphere/contents/01006A800016E000/romfs/skyline"
+    mine = "libmy_own_mod.nro"
+    shell(f"mkdir -p {skyline}/plugins && echo mine > {skyline}/plugins/{mine}")
+    owner = shell(f"stat -c %u {files}").strip()
+    shell(f"chown -R {owner} {files}/sdmc", check=False)
+
+    # A library of pretend games, one of them with the id that has the mods.
+    with tempfile.TemporaryDirectory() as folder:
+        for name, program_id, color in (
+                ("Juego de prueba", 0x01006A800016E000, (255, 181, 71)),
+                ("Carrera de papel", 0x0100000000AA0000, (120, 130, 220)),
+                ("Isla del faro", 0x0100000000AB0000, (90, 180, 160))):
+            (Path(folder) / f"{name}.nro").write_bytes(pretend_game(name, program_id, color))
+        shell("mkdir -p /sdcard/Games")
+        for file in Path(folder).iterdir():
+            adb("push", str(file), f"/sdcard/Games/{file.name}")
+    launch()
+    tap("Close", 180)
+    shot("games-empty")
+    tap(":id/button_add_games")
+    tap("Games")
+    tap("(?i)use this folder")
+    tap("(?i)allow")
+    tap("OK")
+
+    # The mods are offered once, and the ones that were there go to a backup.
+    find("SSBU Online Deluxe", 120)
+    shot("mods-offer")
+    tap("Move to a backup")
+    find("Online Deluxe is ready", 240)
+    shot("mods-ready")
+    installed = listing(f"{skyline}/plugins")
+    print("plugins:", sorted(installed), flush=True)
+    assert {"libarcropolis.nro", "libnro_hook.nro", "libsmashline_plugin.nro", "libimgui_smash.nro",
+            "libssbu_pia_manager.nro", "libssbu_online_deluxe.nro"} <= installed
+    assert any("sync" in name for name in installed) and mine not in installed
+    assert listing(f"{skyline}/../../exefs"), "no loader"
+    assert listing(f"{skyline}.backup_*/plugins") == {mine}
+    assert not listing(f"{files}/cache/smash_mods"), "left the downloads behind"
+    print("ok: mods installed, the others in a backup", flush=True)
+    tap("(?i)close|ok")
+    shot("games")
+    launch()
+    tap("Close", 180)
+    hold("Juego de prueba")
+    shot("game")
+
+    # Again from the game, and now the player's own mods stay on.
+    shell(f"echo mine > {skyline}/plugins/{mine}")
+    tap("SSBU Online Deluxe")
+    tap("Keep them")
+    find("Online Deluxe is ready", 240)
+    assert listing(f"{skyline}/plugins") == installed | {mine}
+    print("ok: mods updated, the others still there", flush=True)
+
+    # Drivers: this makes the emulator look like a phone with an Adreno.
+    shell("setenforce 0; touch /dev/kgsl-3d0; chmod 666 /dev/kgsl-3d0", check=False)
+    shell("setprop debug.lanterna.gpu 'Adreno (TM) 750'")
+    launch()
+    tap("Close", 180)
+    tap("Settings")
+    tap("GPU driver manager")
+    shot("drivers")
+    tap(":id/button_download")
+    tap("(?s)Turnip T.*recommended.*")
+    wait_for("the driver is downloaded and selected",
+             lambda: "/gpu_drivers/turnip_mrpurple" in
+             shell(f"cat {files}/config/config.ini", check=False)
+             or listing(f"{files}/gpu_drivers"), 180)
+    find("(?i).*turnip.*", 30)
+    shot("drivers-installed")
+    tap(":id/button_download")
+    find("Drivers for Adreno 750")
+    shot("drivers-found")
+
+    # How everything looks at night, lying down and the first time.
+    shell("cmd uimode night yes")
+    launch()
+    tap("Close", 180)
+    find("Juego de prueba")
+    shot("night-games")
+    hold("Juego de prueba")
+    shot("night-game")
+    shell("input keyevent 4")
+    tap("Search")
+    time.sleep(2)
+    shot("night-search")
+    tap("Settings")
+    time.sleep(2)
+    shot("night-settings")
+    swipe_up()
+    time.sleep(1)
+    shot("night-settings-2")
+    shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(4)
+    shot("night-settings-wide")
+    tap("Games")
+    time.sleep(2)
+    shot("night-games-wide")
+    hold("Juego de prueba")
+    shot("night-game-wide")
+    shell("settings put system user_rotation 0; cmd uimode night no")
+    shell(f"am force-stop {APP}")
+    shell(f"sed -i '/FirstApplicationLaunch/d' /data/data/{APP}/shared_prefs/{APP}_preferences.xml")
+    launch()
+    find("Welcome!.*", 180)
+    shot("welcome")
+
+
 def console_profile():
     return shell(f"md5sum /sdcard/Android/data/{APP}/files/nand/system/save/"
                  "8000000000000010/su/avators/profiles.dat", check=False)
 
 
 def open_lanterna():
-    shell(f"am force-stop {APP}")
-    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    launch()
     tap("Close", 180)  # "Encryption keys are missing": there are none here
     tap("Settings")
     shot("settings")
@@ -223,6 +378,9 @@ def main():
     find(":id/button_sign_in")
     print("ok: signed out", flush=True)
     assert PASSWORD not in shell(f"cat /sdcard/Android/data/{APP}/files/log/*", check=False)
+
+    # 4. What the app downloads.
+    drivers_and_mods()
 
 
 try:

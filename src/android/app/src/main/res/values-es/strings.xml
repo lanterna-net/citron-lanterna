@@ -633,6 +633,9 @@
     <string name="lanterna_error_friend">No funcionó. Revisa el código o tu internet e inténtalo de nuevo.</string>
 
 
+    <string name="games_empty_title">Aún no hay juegos</string>
+    <string name="games_empty_description">Elige la carpeta donde guardas tus juegos y aparecerán aquí.</string>
+
     <!-- Drivers and mods to download -->
     <string name="driver_find">Buscar driver</string>
     <string name="driver_from_file">Desde un archivo</string>

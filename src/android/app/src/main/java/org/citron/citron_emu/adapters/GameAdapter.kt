@@ -5,6 +5,7 @@ package org.citron.citron_emu.adapters
 
 import android.net.Uri
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.Toast
@@ -15,6 +16,7 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.findNavController
+import androidx.navigation.fragment.FragmentNavigatorExtras
 import androidx.preference.PreferenceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,6 +71,7 @@ class GameAdapter(private val activity: AppCompatActivity, private var tilesMode
         override fun bind(model: Game) {
             binding.imageGameScreen.scaleType = ImageView.ScaleType.CENTER_CROP
             GameIconUtils.loadGameIcon(model, binding.imageGameScreen)
+            binding.cardGame.transitionName = model.path
 
             binding.textGameTitle.text = model.title.replace("[\\t\\n\\r]+".toRegex(), " ")
 
@@ -81,7 +84,7 @@ class GameAdapter(private val activity: AppCompatActivity, private var tilesMode
         }
 
         fun onLongClick(game: Game): Boolean {
-            return handleGameLongClick(game)
+            return handleGameLongClick(game, binding.cardGame)
         }
     }
 
@@ -90,9 +93,10 @@ class GameAdapter(private val activity: AppCompatActivity, private var tilesMode
         override fun bind(model: Game) {
             binding.imageGameScreen.scaleType = ImageView.ScaleType.CENTER_CROP
             GameIconUtils.loadGameIcon(model, binding.imageGameScreen)
+            binding.cardGame.transitionName = model.path
 
             binding.cardGame.setOnClickListener { handleGameClick(model) }
-            binding.cardGame.setOnLongClickListener { handleGameLongClick(model) }
+            binding.cardGame.setOnLongClickListener { handleGameLongClick(model, binding.cardGame) }
         }
     }
 
@@ -137,9 +141,10 @@ class GameAdapter(private val activity: AppCompatActivity, private var tilesMode
         activity.findNavController(R.id.fragment_container).navigate(action)
     }
 
-    private fun handleGameLongClick(game: Game): Boolean {
+    private fun handleGameLongClick(game: Game, card: View): Boolean {
         val action = HomeNavigationDirections.actionGlobalPerGamePropertiesFragment(game)
-        activity.findNavController(R.id.fragment_container).navigate(action)
+        activity.findNavController(R.id.fragment_container)
+            .navigate(action, FragmentNavigatorExtras(card to "card_game"))
         return true
     }
 }

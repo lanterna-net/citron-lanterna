@@ -1400,6 +1400,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     <string name="lanterna_error_friend">That did not work. Check the code or your connection and try again.</string>
 
 
+    <string name="games_empty_title">No games yet</string>
+    <string name="games_empty_description">Choose the folder where you keep your games and they will show up here.</string>
+
     <!-- Drivers and mods to download -->
     <string name="driver_find">Find a driver</string>
     <string name="driver_from_file">From a file</string>

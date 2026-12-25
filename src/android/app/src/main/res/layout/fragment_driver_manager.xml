@@ -57,6 +57,7 @@
 
         <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/button_download"
+            style="?attr/extendedFloatingActionButtonTertiaryStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/driver_find"

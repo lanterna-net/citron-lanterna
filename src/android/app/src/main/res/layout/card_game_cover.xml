@@ -13,9 +13,7 @@
         android:layout_margin="6dp"
         android:clickable="true"
         android:focusable="true"
-        android:transitionName="card_game"
-        app:cardCornerRadius="8dp"
-        app:cardElevation="2dp">
+        android:transitionName="card_game">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"

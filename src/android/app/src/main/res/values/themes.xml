@@ -31,6 +31,14 @@
         <item name="colorSurfaceVariant">@color/citron_surfaceVariant</item>
         <item name="colorOnSurfaceVariant">@color/citron_onSurfaceVariant</item>
         <item name="colorOutline">@color/citron_outline</item>
+        <item name="colorOutlineVariant">@color/citron_outlineVariant</item>
+        <item name="colorSurfaceBright">@color/citron_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/citron_surfaceDim</item>
+        <item name="colorSurfaceContainerLowest">@color/citron_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/citron_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/citron_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/citron_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/citron_surfaceContainerHighest</item>
         <item name="colorOnSurfaceInverse">@color/citron_inverseOnSurface</item>
         <item name="colorSurfaceInverse">@color/citron_inverseSurface</item>
         <item name="colorPrimaryInverse">@color/citron_inversePrimary</item>
@@ -40,7 +48,10 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
 
         <item name="sliderStyle">@style/CitronSlider</item>
-        <item name="materialAlertDialogTheme">@style/CitronMaterialDialog</item>
+        <item name="materialCardViewElevatedStyle">@style/Widget.Citron.Card</item>
+        <item name="materialCardViewOutlinedStyle">@style/Widget.Citron.Card</item>
+        <item name="bottomNavigationStyle">@style/Widget.Citron.BottomNavigation</item>
+        <item name="navigationRailStyle">@style/Widget.Citron.NavigationRail</item>
 
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
 

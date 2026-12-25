@@ -3,6 +3,10 @@
 
 package org.citron.citron_emu.utils
 
+import android.animation.ValueAnimator
+import android.view.animation.AnimationUtils
+import androidx.recyclerview.widget.RecyclerView
+import org.citron.citron_emu.R
 import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup
@@ -89,5 +93,13 @@ object ViewUtils {
             ellipsize = TextUtils.TruncateAt.MARQUEE
             isSelected = true
         }, delay)
+    }
+
+    /** Makes the items of a list appear one after another, unless the player turned animations off. */
+    fun RecyclerView.animateEntrance() {
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            layoutAnimation = AnimationUtils.loadLayoutAnimation(context, R.anim.list_enter)
+            scheduleLayoutAnimation()
+        }
     }
 }

@@ -47,6 +47,9 @@ class GamesViewModel : ViewModel() {
     private val _folders = MutableStateFlow(mutableListOf<GameDir>())
     val folders = _folders.asStateFlow()
 
+    /** Whether the list of games has already made its entrance. */
+    var listEntered = false
+
     init {
         // Ensure keys are loaded so that ROM metadata can be decrypted.
         NativeLibrary.reloadKeys()

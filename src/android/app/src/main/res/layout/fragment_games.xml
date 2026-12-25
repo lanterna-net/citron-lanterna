@@ -1,67 +1,155 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:orientation="vertical">
 
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/swipe_refresh"
+    <LinearLayout
+        android:id="@+id/layout_header"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="?attr/colorSurface"
-        android:clipToPadding="false">
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp">
 
-        <RelativeLayout
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/TextAppearance.Material3.HeadlineMedium"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityHeading="true"
+            android:text="@string/home_games"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_view_toggle"
+            style="?attr/materialIconButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/switch_to_grid_view"
+            app:icon="@drawable/ic_view_grid" />
+
+        <ImageButton
+            android:id="@+id/button_lanterna"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/lantern_button_background"
+            android:contentDescription="@string/lanterna"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_lanterna"
+            android:stateListAnimator="@animator/press"
+            android:tooltipText="@string/lanterna" />
+
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipe_refresh"
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
+            android:layout_height="match_parent"
+            android:clipToPadding="false">
 
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/notice_text"
-                style="@style/TextAppearance.Material3.BodyLarge"
+            <RelativeLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:padding="@dimen/spacing_large"
-                android:text="@string/empty_gamelist"
-                android:visibility="gone" />
+                android:layout_height="match_parent">
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/grid_games"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:defaultFocusHighlightEnabled="false"
-                tools:listitem="@layout/card_game_list" />
+                <androidx.core.widget.NestedScrollView
+                    android:id="@+id/layout_empty"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:visibility="gone">
 
-        </RelativeLayout>
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="16dp"
+                        android:theme="@style/ThemeOverlay.Citron.Lanterna"
+                        app:cardBackgroundColor="?attr/colorSurface">
 
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical"
+                            android:paddingBottom="28dp">
 
-    <com.google.android.material.progressindicator.LinearProgressIndicator
-        android:id="@+id/scan_progress"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:indeterminate="true"
-        android:visibility="gone"
-        app:indicatorColor="?attr/colorOnSurfaceVariant"
-        app:trackColor="@android:color/transparent"
-        app:trackCornerRadius="1dp"
-        app:trackThickness="2dp" />
+                            <org.citron.citron_emu.views.LanternView
+                                android:id="@+id/lantern"
+                                android:layout_width="match_parent"
+                                android:layout_height="220dp"
+                                android:importantForAccessibility="no" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btn_view_toggle"
-        style="?attr/materialIconButtonFilledStyle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="12dp"
-        android:contentDescription="@string/switch_to_grid_view"
-        app:icon="@drawable/ic_view_grid"
-        app:iconSize="20dp"
-        app:iconGravity="textStart"
-        app:iconPadding="0dp" />
+                            <com.google.android.material.textview.MaterialTextView
+                                style="@style/TextAppearance.Material3.HeadlineSmall"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginHorizontal="24dp"
+                                android:gravity="center"
+                                android:text="@string/games_empty_title"
+                                android:textColor="?attr/colorOnSurface" />
 
-</FrameLayout>
+                            <com.google.android.material.textview.MaterialTextView
+                                style="@style/TextAppearance.Material3.BodyMedium"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginHorizontal="24dp"
+                                android:layout_marginTop="8dp"
+                                android:layout_marginBottom="20dp"
+                                android:gravity="center"
+                                android:text="@string/games_empty_description"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/button_add_games"
+                                style="@style/Widget.Material3.Button"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:stateListAnimator="@animator/press"
+                                android:text="@string/add_game_folder"
+                                app:icon="@drawable/ic_folder_open" />
+
+                        </LinearLayout>
+
+                    </com.google.android.material.card.MaterialCardView>
+
+                </androidx.core.widget.NestedScrollView>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/grid_games"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:defaultFocusHighlightEnabled="false"
+                    tools:listitem="@layout/card_game_list" />
+
+            </RelativeLayout>
+
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/scan_progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:indeterminate="true"
+            android:visibility="gone"
+            app:indicatorColor="?attr/colorTertiaryContainer"
+            app:trackColor="@android:color/transparent"
+            app:trackCornerRadius="1dp"
+            app:trackThickness="2dp" />
+
+    </FrameLayout>
+
+</LinearLayout>

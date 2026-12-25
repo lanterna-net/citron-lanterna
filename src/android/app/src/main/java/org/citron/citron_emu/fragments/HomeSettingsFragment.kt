@@ -27,7 +27,6 @@ import androidx.navigation.findNavController
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.transition.MaterialSharedAxis
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.citron.citron_emu.BuildConfig
 import org.citron.citron_emu.HomeNavigationDirections
 import org.citron.citron_emu.NativeLibrary
@@ -44,6 +43,8 @@ import org.citron.citron_emu.ui.main.MainActivity
 import org.citron.citron_emu.utils.FileUtil
 import org.citron.citron_emu.utils.GpuDriverHelper
 import org.citron.citron_emu.utils.Lanterna
+import org.citron.citron_emu.utils.ViewUtils.animateEntrance
+import org.citron.citron_emu.views.LanternView
 import org.citron.citron_emu.utils.Log
 import org.citron.citron_emu.utils.ViewUtils.updateMargins
 
@@ -76,20 +77,16 @@ class HomeSettingsFragment : Fragment() {
         homeViewModel.setStatusBarShadeVisibility(visible = true)
         mainActivity = requireActivity() as MainActivity
 
+        if (Lanterna.isLinked()) {
+            binding.lantern.target = LanternView.LIT
+            binding.textLanterna.text = getString(R.string.lanterna_hello, Lanterna.getUsername())
+        }
+        binding.cardLanterna.setOnClickListener {
+            exitTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
+            it.findNavController().navigate(R.id.action_homeSettingsFragment_to_lanternaFragment)
+        }
+
         val optionsList: MutableList<HomeSetting> = mutableListOf<HomeSetting>().apply {
-            add(
-                HomeSetting(
-                    R.string.lanterna,
-                    R.string.lanterna_description,
-                    R.drawable.ic_lanterna,
-                    {
-                        exitTransition = MaterialSharedAxis(MaterialSharedAxis.X, true)
-                        binding.root.findNavController()
-                            .navigate(R.id.action_homeSettingsFragment_to_lanternaFragment)
-                    },
-                    details = MutableStateFlow(Lanterna.getUsername())
-                )
-            )
             add(
                 HomeSetting(
                     R.string.advanced_settings,
@@ -276,6 +273,7 @@ class HomeSettingsFragment : Fragment() {
                 viewLifecycleOwner,
                 optionsList
             )
+            animateEntrance()
         }
 
         setInsets()
