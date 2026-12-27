@@ -88,8 +88,7 @@ private slots:
     void OnDownloadError(QNetworkReply::NetworkError error);
 
 private:
-    void InitializeSSL();
-    void ConfigureSSLForRequest(QNetworkRequest& request);
+    void CheckSSLSupport();
     void ParseUpdateResponse(const QByteArray& response, const QString& channel);
     bool CompareVersions(const std::string& current, const std::string& latest) const;
 

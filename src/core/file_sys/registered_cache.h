@@ -213,6 +213,9 @@ private:
     VirtualDir dir;
     ContentProviderParsingFunction parser;
 
+    // Guards the three maps below: installs refresh them on one thread while the game list (or a
+    // running game) reads them on another.
+    mutable std::shared_mutex meta_mutex;
     // maps tid -> NcaID of meta
     std::map<u64, NcaID> meta_id;
     // maps tid -> meta

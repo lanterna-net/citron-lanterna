@@ -157,6 +157,8 @@ namespace UISettings {
                                     Setting<bool> always_ask_manual_extraction{linkage, false, "always_ask_manual_extraction", Category::Ui};
                                     Setting<bool> disable_backup_archives{linkage, false, "disable_backup_archives", Category::Ui};
 
+                                    Setting<bool> updater_check_on_startup{linkage, true, "updater/checkOnStartup", Category::Ui};
+
                                     // User might not want backups. Allow them to disable/re-enable accordingly.
                                     Setting<bool> updater_enable_backups{linkage, true, "updater/enableBackups", Category::Ui};
 

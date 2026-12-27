@@ -174,13 +174,8 @@ ModFetchResult FetchOne(const ModRepoSpec& spec) {
         return result;
     }
 
-    // The signed redirect target intermittently 403s or truncates mid-transfer, worse for
-    // larger assets; retry with backoff and verify against the size GitHub already told us.
-    //
-    // The asset redirect lands on GitHub's release-asset CDN (S3/Azure blob storage), which
-    // runs bot-detection that consistently 403s the non-browser "citron" UA used for the API
-    // request above -- confirmed by the response body being a fixed-size error page on every
-    // retry rather than a growing/truncated download. A browser-like UA avoids that filter.
+    // Transfers can still be cut short: retry with backoff and verify against the size GitHub
+    // already told us.
     httplib::Result dl_result;
     bool size_ok = false;
     constexpr int kMaxAttempts = 5;
@@ -189,6 +184,9 @@ ModFetchResult FetchOne(const ModRepoSpec& spec) {
         dl.set_connection_timeout(30);
         dl.set_read_timeout(30);
         dl.set_follow_location(true);
+        // GitHub redirects to a signed URL. Re-encoding it turns its '+' into "%2B", which breaks
+        // the signature: HTTP 403 for every asset the CDN doesn't happen to have cached.
+        dl.set_url_encode(false);
         ApplyCaCertPath(dl);
         dl_result = dl.Get(
             dl_path, httplib::Headers{

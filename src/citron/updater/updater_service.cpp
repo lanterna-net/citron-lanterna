@@ -22,7 +22,6 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSettings>
-#include <QSslConfiguration>
 #include <QSslSocket>
 #include <QStandardPaths>
 
@@ -83,12 +82,10 @@ QByteArray GetFileChecksum(const std::filesystem::path& file_path) {
 
 UpdaterService::UpdaterService(QObject* parent) : QObject(parent) {
     network_manager = std::make_unique<QNetworkAccessManager>(this);
-    InitializeSSL();
+    CheckSSLSupport();
     app_directory = GetApplicationDirectory();
     temp_download_path = GetTempDirectory();
     backup_path = GetBackupDirectory();
-    EnsureDirectoryExists(temp_download_path);
-    EnsureDirectoryExists(backup_path);
     LOG_INFO(Frontend, "UpdaterService initialized");
 }
 
@@ -100,10 +97,7 @@ UpdaterService::~UpdaterService() {
     CleanupFiles();
 }
 
-void UpdaterService::InitializeSSL() {
-    LOG_INFO(Frontend, "Attempting to initialize SSL support...");
-
-    // Check if SSL is supported
+void UpdaterService::CheckSSLSupport() {
     if (!QSslSocket::supportsSsl()) {
         LOG_WARNING(Frontend, "SSL support not available");
         LOG_WARNING(Frontend, "Build-time SSL version: {}",
@@ -113,8 +107,7 @@ void UpdaterService::InitializeSSL() {
 
 #ifdef _WIN32
         // Try to provide helpful information about missing DLLs
-        std::filesystem::path app_dir =
-            std::filesystem::path(QCoreApplication::applicationDirPath().toStdString());
+        const std::filesystem::path app_dir = GetApplicationDirectory();
         std::filesystem::path crypto_dll = app_dir / "libcrypto-3-x64.dll";
         std::filesystem::path ssl_dll = app_dir / "libssl-3-x64.dll";
 
@@ -127,17 +120,6 @@ void UpdaterService::InitializeSSL() {
 
     LOG_INFO(Frontend, "SSL library version: {}",
              QSslSocket::sslLibraryVersionString().toStdString());
-
-    QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
-    auto certs = QSslConfiguration::systemCaCertificates();
-    if (!certs.isEmpty()) {
-        sslConfig.setCaCertificates(certs);
-    } else {
-        LOG_WARNING(Frontend, "No system CA certificates available");
-    }
-    sslConfig.setProtocol(QSsl::SecureProtocols);
-    QSslConfiguration::setDefaultConfiguration(sslConfig);
-    LOG_INFO(Frontend, "SSL initialized successfully");
 }
 
 void UpdaterService::CheckForUpdates() {
@@ -170,15 +152,6 @@ void UpdaterService::CheckForUpdates() {
     });
 }
 
-void UpdaterService::ConfigureSSLForRequest(QNetworkRequest& request) {
-    if (!QSslSocket::supportsSsl())
-        return;
-    QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
-    sslConfig.setPeerVerifyMode(QSslSocket::VerifyNone);
-    sslConfig.setProtocol(QSsl::SecureProtocols);
-    request.setSslConfiguration(sslConfig);
-}
-
 void UpdaterService::DownloadAndInstallUpdate(const std::string& download_url) {
     if (update_in_progress.load()) {
         emit UpdateError(QStringLiteral("Update operation already in progress"));
@@ -196,15 +169,10 @@ void UpdaterService::DownloadAndInstallUpdate(const std::string& download_url) {
 
     QUrl url(QString::fromStdString(download_url));
     QNetworkRequest request(url);
-    // GitHub's release CDN blocks non-browser User-Agents; see ssbu_mod_installer.cpp.
-    request.setRawHeader("User-Agent",
-                         QByteArrayLiteral("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                                           "AppleWebKit/537.36 (KHTML, like Gecko) "
-                                           "Chrome/131.0.0.0 Safari/537.36"));
+    request.setRawHeader("User-Agent", QByteArrayLiteral("Citron-Updater/1.0"));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setTransferTimeout(30000);
-    ConfigureSSLForRequest(request);
     current_reply = network_manager->get(request);
     connect(current_reply, &QNetworkReply::downloadProgress, this,
             &UpdaterService::OnDownloadProgress);
@@ -333,28 +301,39 @@ void UpdaterService::OnDownloadFinished() {
 #if defined(_WIN32)
     QString filename = QStringLiteral("citron_update_%1.zip")
                            .arg(QString::fromStdString(current_update_info.version));
+    // The helper replaces the program with this file, so accept only what GitHub published.
+    const std::string checksum =
+        QCryptographicHash::hash(downloaded_data, QCryptographicHash::Sha256).toHex().toStdString();
+    if (checksum != current_update_info.expected_checksum) {
+        emit UpdateCompleted(UpdateResult::InvalidArchive,
+                             QStringLiteral("The download does not match the published file."));
+        update_in_progress.store(false);
+        return;
+    }
+    EnsureDirectoryExists(temp_download_path);
     std::filesystem::path download_path = temp_download_path / filename.toStdString();
-    QFile file(QString::fromStdString(download_path.string()));
-    if (!file.open(QIODevice::WriteOnly)) {
+    QFile file(QString::fromStdU16String(download_path.u16string()));
+    if (!file.open(QIODevice::WriteOnly) || file.write(downloaded_data) != downloaded_data.size() ||
+        !file.flush()) {
         emit UpdateCompleted(UpdateResult::Failed,
                              QStringLiteral("Failed to save downloaded file"));
         update_in_progress.store(false);
         return;
     }
-    file.write(downloaded_data);
     file.close();
-    LOG_INFO(Frontend, "Download completed: {}", download_path.string());
+    LOG_INFO(Frontend, "Download completed: {}", Common::FS::PathToUTF8String(download_path));
 
     pending_update_zip_path = download_path;
     if (UISettings::values.updater_enable_backups.GetValue()) {
-        const QString backup_path_str = QString::fromStdString(GetPendingBackupPath().string());
+        const QString backup_path_str =
+            QString::fromStdU16String(GetPendingBackupPath().u16string());
         emit UpdateInstallProgress(
             100,
             QStringLiteral("Your current version will be backed up to:\n%1").arg(backup_path_str));
     }
     emit UpdateCompleted(
         UpdateResult::Success,
-        QStringLiteral("Update downloaded successfully. Citron Neo will restart to apply it."));
+        QStringLiteral("Update downloaded successfully. Citron will restart to apply it."));
     update_in_progress.store(false);
 #elif defined(__linux__)
 
@@ -585,6 +564,12 @@ void UpdaterService::ParseUpdateResponse(const QByteArray& response, const QStri
             option.url = asset_obj.value(QStringLiteral("browser_download_url"))
                              .toString()
                              .toStdString();
+            if (update_info.download_options.empty()) { // the one the dialog downloads
+                update_info.expected_checksum = asset_obj.value(QStringLiteral("digest"))
+                                                    .toString()
+                                                    .remove(QStringLiteral("sha256:"))
+                                                    .toStdString();
+            }
             update_info.download_options.push_back(option);
         }
 #endif
@@ -619,7 +604,8 @@ std::filesystem::path UpdaterService::GetPendingBackupPath() const {
 bool UpdaterService::LaunchUpdateHelper() {
     const std::filesystem::path helper_path = app_directory / "citron-updater-helper.exe";
     if (!std::filesystem::exists(helper_path)) {
-        LOG_ERROR(Frontend, "Update helper executable not found at: {}", helper_path.string());
+        LOG_ERROR(Frontend, "Update helper executable not found at: {}",
+                  Common::FS::PathToUTF8String(helper_path));
         return false;
     }
     if (pending_update_zip_path.empty() || !std::filesystem::exists(pending_update_zip_path)) {
@@ -630,15 +616,17 @@ bool UpdaterService::LaunchUpdateHelper() {
     QStringList arguments;
     arguments << QStringLiteral("--pid") << QString::number(QCoreApplication::applicationPid());
     arguments << QStringLiteral("--zip")
-              << QString::fromStdString(pending_update_zip_path.string());
-    arguments << QStringLiteral("--app-dir") << QString::fromStdString(app_directory.string());
+              << QString::fromStdU16String(pending_update_zip_path.u16string());
+    arguments << QStringLiteral("--app-dir")
+              << QString::fromStdU16String(app_directory.u16string());
     arguments << QStringLiteral("--version")
               << QString::fromStdString(current_update_info.version);
 
     const bool launched =
-        QProcess::startDetached(QString::fromStdString(helper_path.string()), arguments);
+        QProcess::startDetached(QString::fromStdU16String(helper_path.u16string()), arguments);
     if (launched) {
-        LOG_INFO(Frontend, "Update helper launched successfully: {}", helper_path.string());
+        LOG_INFO(Frontend, "Update helper launched successfully: {}",
+                 Common::FS::PathToUTF8String(helper_path));
     } else {
         LOG_ERROR(Frontend, "Failed to launch update helper executable.");
     }
@@ -680,12 +668,12 @@ bool UpdaterService::CleanupFiles() {
 
 std::filesystem::path UpdaterService::GetTempDirectory() const {
     return std::filesystem::path(
-               QStandardPaths::writableLocation(QStandardPaths::TempLocation).toStdString()) /
+               QStandardPaths::writableLocation(QStandardPaths::TempLocation).toStdU16String()) /
            "citron_updater";
 }
 
 std::filesystem::path UpdaterService::GetApplicationDirectory() const {
-    return std::filesystem::path(QCoreApplication::applicationDirPath().toStdString());
+    return std::filesystem::path(QCoreApplication::applicationDirPath().toStdU16String());
 }
 
 std::filesystem::path UpdaterService::GetBackupDirectory() const {
@@ -699,7 +687,8 @@ bool UpdaterService::EnsureDirectoryExists(const std::filesystem::path& path) co
         }
         return true;
     } catch (const std::exception& e) {
-        LOG_ERROR(Frontend, "Failed to create directory {}: {}", path.string(), e.what());
+        LOG_ERROR(Frontend, "Failed to create directory {}: {}",
+                  Common::FS::PathToUTF8String(path), e.what());
         return false;
     }
 }

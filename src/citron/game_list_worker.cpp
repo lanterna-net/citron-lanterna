@@ -593,6 +593,9 @@ void GameListWorker::AddTitlesToGameList(const QString& parent_path,
         }
 
         const auto file = cache.GetEntryUnparsed(game.title_id, game.type);
+        if (file == nullptr) {
+            continue;
+        }
         std::unique_ptr<Loader::AppLoader> loader = Loader::GetLoader(system, file);
         if (!loader) {
             continue;

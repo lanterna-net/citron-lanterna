@@ -182,13 +182,18 @@ inline InstallResult InstallNSP(Core::System& system, FileSys::VfsFilesystem& vf
                 return false;
             }
             const auto read = src->Read(buffer.data(), buffer.size(), i);
-            dest->Write(buffer.data(), read, i);
+            if (dest->Write(buffer.data(), read, i) != read) {
+                return false; // e.g. the disk is full
+            }
         }
         return true;
     };
 
     std::shared_ptr<FileSys::NSP> nsp;
     FileSys::VirtualFile file = vfs.OpenFile(filename, FileSys::OpenMode::Read);
+    if (file == nullptr) {
+        return InstallResult::Failure;
+    }
     if (boost::to_lower_copy(file->GetName()).ends_with(std::string("nsp"))) {
         nsp = std::make_shared<FileSys::NSP>(file);
         if (nsp->IsExtractedType()) {
@@ -248,7 +253,9 @@ inline InstallResult InstallNCA(FileSys::VfsFilesystem& vfs, const std::string& 
                 return false;
             }
             const auto read = src->Read(buffer.data(), buffer.size(), i);
-            dest->Write(buffer.data(), read, i);
+            if (dest->Write(buffer.data(), read, i) != read) {
+                return false; // e.g. the disk is full
+            }
         }
         return true;
     };

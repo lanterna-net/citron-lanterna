@@ -17,16 +17,22 @@
 
 namespace {
 
-std::wofstream g_log;
+std::ofstream g_log;
+
+// Wide streams give up at the first character outside the C locale, e.g. an accent in a path.
+std::string ToUtf8(const std::wstring& text) {
+    const std::u8string utf8 = std::filesystem::path(text).u8string();
+    return {utf8.begin(), utf8.end()};
+}
 
 void Log(const std::wstring& line) {
     const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     tm local_tm{};
     localtime_s(&local_tm, &now);
-    wchar_t timestamp[32];
-    wcsftime(timestamp, sizeof(timestamp) / sizeof(wchar_t), L"%H:%M:%S", &local_tm);
+    char timestamp[32];
+    strftime(timestamp, sizeof(timestamp), "%H:%M:%S", &local_tm);
     if (g_log.is_open()) {
-        g_log << L"[" << timestamp << L"] " << line << L"\n";
+        g_log << "[" << timestamp << "] " << ToUtf8(line) << "\n";
         g_log.flush();
     }
 }
@@ -44,20 +50,16 @@ std::wstring Widen(const char* utf8) {
     return result;
 }
 
-bool EqualsIgnoreCase(const std::filesystem::path& a, const wchar_t* b) {
-    return _wcsicmp(a.c_str(), b) == 0;
-}
-
 void WriteResult(const std::filesystem::path& app_dir, bool success, const std::wstring& version,
                   const std::filesystem::path& backup_dir, const std::wstring& detail) {
-    std::wofstream out(app_dir / L"update_result.txt", std::ios::trunc);
+    std::ofstream out(app_dir / L"update_result.txt", std::ios::trunc);
     if (!out.is_open()) {
         return;
     }
-    out << L"STATUS=" << (success ? L"SUCCESS" : L"FAILED") << L"\n";
-    out << L"VERSION=" << version << L"\n";
-    out << L"BACKUP_DIR=" << backup_dir.wstring() << L"\n";
-    out << L"DETAIL=" << detail << L"\n";
+    out << "STATUS=" << (success ? "SUCCESS" : "FAILED") << "\n";
+    out << "VERSION=" << ToUtf8(version) << "\n";
+    out << "BACKUP_DIR=" << ToUtf8(backup_dir.wstring()) << "\n";
+    out << "DETAIL=" << ToUtf8(detail) << "\n";
 }
 
 void WaitForCitronExit(DWORD pid) {
@@ -103,33 +105,30 @@ bool RelaunchCitron(const std::filesystem::path& app_dir) {
     return false;
 }
 
-bool BackupCurrentInstall(const std::filesystem::path& app_dir, const std::filesystem::path& backup_dir,
-                          size_t& backed_up_count, std::wstring& detail_out) {
+// Only what the update is about to replace: Citron may live in a folder full of games.
+bool BackupReplacedFiles(const std::filesystem::path& scratch_dir, const std::filesystem::path& app_dir,
+                         const std::filesystem::path& backup_dir, size_t& backed_up_count,
+                         std::wstring& detail_out) {
     std::error_code ec;
     backed_up_count = 0;
     for (auto it = std::filesystem::recursive_directory_iterator(
-             app_dir, std::filesystem::directory_options::skip_permission_denied, ec);
+             scratch_dir, std::filesystem::directory_options::skip_permission_denied, ec);
          it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
         if (ec) {
             break;
         }
-        const std::filesystem::path rel = std::filesystem::relative(it->path(), app_dir, ec);
+        const std::filesystem::path rel = std::filesystem::relative(it->path(), scratch_dir, ec);
         if (ec || rel.empty()) {
             continue;
         }
-        const std::filesystem::path top = *rel.begin();
-        if (EqualsIgnoreCase(top, L"user") || EqualsIgnoreCase(top, L"backup")) {
-            if (it->is_directory(ec)) {
-                it.disable_recursion_pending();
-            }
-            continue;
-        }
-        if (!it->is_regular_file(ec)) {
+        const std::filesystem::path current = app_dir / rel;
+        if (!std::filesystem::is_regular_file(current, ec)) {
+            ec.clear();
             continue;
         }
         const std::filesystem::path dest = backup_dir / rel;
         std::filesystem::create_directories(dest.parent_path(), ec);
-        std::filesystem::copy_file(it->path(), dest, std::filesystem::copy_options::overwrite_existing, ec);
+        std::filesystem::copy_file(current, dest, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec) {
             detail_out = L"Failed to back up " + rel.wstring() + L": " + Widen(ec.message().c_str());
             return false;
@@ -175,7 +174,7 @@ bool ExtractToScratch(const std::filesystem::path& zip_path, const std::filesyst
     archive_read_support_format_zip(reader);
     archive_read_support_filter_all(reader);
 
-    if (archive_read_open_filename(reader, zip_path.string().c_str(), 10240) != ARCHIVE_OK) {
+    if (archive_read_open_filename_w(reader, zip_path.c_str(), 10240) != ARCHIVE_OK) {
         detail_out = L"Failed to open update archive: " + Widen(archive_error_string(reader));
         archive_read_free(reader);
         return false;
@@ -291,24 +290,24 @@ bool MoveExtractedFiles(const std::filesystem::path& scratch_dir, const std::fil
 bool ApplyUpdate(const std::filesystem::path& zip_path, const std::filesystem::path& app_dir,
                   const std::filesystem::path& backup_dir, const std::filesystem::path& scratch_dir,
                   std::wstring& detail_out) {
-    size_t backed_up_count = 0;
-    Log(L"Backing up current installation to " + backup_dir.wstring() + L"...");
-    if (!BackupCurrentInstall(app_dir, backup_dir, backed_up_count, detail_out)) {
-        Log(L"ERROR: " + detail_out);
-        return false;
-    }
-    Log(L"Backed up " + std::to_wstring(backed_up_count) + L" file(s).");
-
     std::error_code ec;
     std::filesystem::remove_all(scratch_dir, ec);
     std::filesystem::create_directories(scratch_dir, ec);
 
     size_t extracted_count = 0;
     if (!ExtractToScratch(zip_path, scratch_dir, extracted_count, detail_out)) {
-        RestoreFromBackup(app_dir, backup_dir);
         std::filesystem::remove_all(scratch_dir, ec);
         return false;
     }
+
+    size_t backed_up_count = 0;
+    Log(L"Backing up the files to replace to " + backup_dir.wstring() + L"...");
+    if (!BackupReplacedFiles(scratch_dir, app_dir, backup_dir, backed_up_count, detail_out)) {
+        Log(L"ERROR: " + detail_out);
+        std::filesystem::remove_all(scratch_dir, ec);
+        return false;
+    }
+    Log(L"Backed up " + std::to_wstring(backed_up_count) + L" file(s).");
 
     size_t moved_count = 0;
     if (!MoveExtractedFiles(scratch_dir, app_dir, moved_count, detail_out)) {

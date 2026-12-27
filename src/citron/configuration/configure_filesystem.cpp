@@ -57,6 +57,8 @@ void ConfigureFilesystem::SetConfiguration() {
     ui->cache_game_list->setChecked(UISettings::values.cache_game_list.GetValue());
     ui->backup_saves_to_nand->setChecked(Settings::values.backup_saves_to_nand.GetValue());
     ui->updater_enable_backups->setChecked(UISettings::values.updater_enable_backups.GetValue());
+    ui->updater_check_on_startup->setChecked(
+        UISettings::values.updater_check_on_startup.GetValue());
 
     // NCA Scanning Toggle
     ui->scan_nca->setChecked(UISettings::values.scan_nca.GetValue());
@@ -76,6 +78,8 @@ void ConfigureFilesystem::ApplyConfiguration() {
     UISettings::values.cache_game_list = ui->cache_game_list->isChecked();
     Settings::values.backup_saves_to_nand.SetValue(ui->backup_saves_to_nand->isChecked());
     UISettings::values.updater_enable_backups.SetValue(ui->updater_enable_backups->isChecked());
+    UISettings::values.updater_check_on_startup.SetValue(
+        ui->updater_check_on_startup->isChecked());
 
     // NCA Scanning Toggle
     UISettings::values.scan_nca = ui->scan_nca->isChecked();

@@ -1001,9 +1001,12 @@ std::vector<Patch> PatchManager::GetPatches(VirtualFile update_raw) const {
     dlc_match.reserve(dlc_entries.size());
     std::copy_if(dlc_entries.begin(), dlc_entries.end(), std::back_inserter(dlc_match),
                  [this](const ContentProviderEntry& entry) {
-                     return GetBaseTitleID(entry.title_id) == title_id &&
-                            content_provider.GetEntry(entry)->GetStatus() ==
-                                Loader::ResultStatus::Success;
+                     if (GetBaseTitleID(entry.title_id) != title_id) {
+                         return false;
+                     }
+                     // Null when the DLC is being reinstalled right now.
+                     const auto nca = content_provider.GetEntry(entry);
+                     return nca != nullptr && nca->GetStatus() == Loader::ResultStatus::Success;
                  });
     if (!dlc_match.empty()) {
         std::sort(dlc_match.begin(), dlc_match.end());

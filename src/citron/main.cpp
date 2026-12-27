@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <atomic>
 #include <cinttypes>
 #include <clocale>
 #include <ctime>
@@ -578,6 +579,16 @@ GMainWindow::GMainWindow(std::unique_ptr<QtConfig> config_, bool has_broken_vulk
 #endif
 
     SetupPrepareForSleep();
+
+#ifdef CITRON_USE_AUTO_UPDATER
+    if (UISettings::values.updater_check_on_startup.GetValue()) {
+        QTimer::singleShot(2000, this, [this] {
+            auto* updater_dialog = new Updater::UpdaterDialog(this);
+            updater_dialog->setAttribute(Qt::WA_DeleteOnClose);
+            updater_dialog->CheckForUpdatesSilently([this] { return !emulation_running; });
+        });
+    }
+#endif
 
     QStringList args = QApplication::arguments();
 
@@ -1897,9 +1908,6 @@ void GMainWindow::ConnectWidgetEvents() {
 
     connect(game_list, &GameList::OpenPerGameGeneralRequested, this,
             &GMainWindow::OnGameListOpenPerGameProperties);
-
-    connect(this, &GMainWindow::UpdateInstallProgress, this,
-            &GMainWindow::IncrementInstallProgress);
 
     connect(this, &GMainWindow::EmulationStarting, render_window,
             &GRenderWindow::OnEmulationStarting);
@@ -4036,10 +4044,6 @@ void GMainWindow::OnMenuLoadFolder() {
     }
 }
 
-void GMainWindow::IncrementInstallProgress() {
-    install_progress->setValue(install_progress->value() + 1);
-}
-
 void GMainWindow::OnMenuInstallToNAND() {
     const QString file_filter =
         tr("Installable Switch File (*.nca *.nsp *.xci *.dnsp *.dxci);;Nintendo Content Archive "
@@ -4069,12 +4073,15 @@ void GMainWindow::OnMenuInstallToNAND() {
     // Save folder location of the first selected file
     UISettings::values.roms_path = QFileInfo(filenames[0]).path().toStdString();
 
-    int remaining = filenames.size();
+    int remaining = files.size();
 
+    const auto size_in_blocks = [](const QString& file) {
+        return static_cast<int>(QFile(file).size() / CopyBufferSize) + 1;
+    };
     // This would only overflow above 2^51 bytes (2.252 PB)
     int total_size = 0;
     for (const QString& file : files) {
-        total_size += static_cast<int>(QFile(file).size() / CopyBufferSize);
+        total_size += size_in_blocks(file);
     }
     if (total_size < 0) {
         LOG_CRITICAL(Frontend, "Attempting to install too many files, aborting.");
@@ -4088,45 +4095,60 @@ void GMainWindow::OnMenuInstallToNAND() {
 
     ui->action_Install_File_NAND->setEnabled(false);
 
-    install_progress = new QProgressDialog(QString{}, tr("Cancel"), 0, total_size, this);
-    install_progress->setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
-    install_progress->setAttribute(Qt::WA_DeleteOnClose, true);
-    install_progress->setFixedWidth(installDialog.GetMinimumWidth() + 40);
-    install_progress->show();
+    // The scan started by an earlier batch reads the very files this one may replace.
+    game_list->CancelPopulation();
 
+    // Modal, so no game can be started and the list can't be reloaded halfway through.
+    QProgressDialog progress(QString{}, tr("Cancel"), 0, total_size, this);
+    progress.setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setAutoReset(false);
+    progress.setFixedWidth(installDialog.GetMinimumWidth() + 40);
+    progress.show();
+
+    int installed_blocks = 0;
     for (const QString& file : files) {
-        install_progress->setWindowTitle(tr("%n file(s) remaining", "", remaining));
-        install_progress->setLabelText(
-            tr("Installing file \"%1\"...").arg(QFileInfo(file).fileName()));
+        if (progress.wasCanceled()) {
+            break;
+        }
+        progress.setWindowTitle(tr("%n file(s) remaining", "", remaining));
+        progress.setLabelText(tr("Installing file \"%1\"...").arg(QFileInfo(file).fileName()));
 
-        QFuture<ContentManager::InstallResult> future;
-        ContentManager::InstallResult result;
+        const int file_blocks = size_in_blocks(file);
+        auto result = ContentManager::InstallResult::Failure;
 
-        if (file.endsWith(QStringLiteral("nsp"), Qt::CaseInsensitive)) {
-            const auto progress_callback = [this](size_t size, size_t progress) {
-                emit UpdateInstallProgress();
-                if (install_progress->wasCanceled()) {
-                    return true;
+        // One bad file must not take the emulator down with it.
+        try {
+            if (file.endsWith(QStringLiteral("nsp"), Qt::CaseInsensitive)) {
+                // The dialog belongs to this thread, so the worker only touches these two.
+                std::atomic<int> copied_blocks{0};
+                std::atomic<bool> cancel_requested{false};
+                auto future = QtConcurrent::run([&] {
+                    return ContentManager::InstallNSP(*system, *vfs, file.toStdString(),
+                                                      [&](size_t, size_t) {
+                                                          ++copied_blocks;
+                                                          return cancel_requested.load();
+                                                      });
+                });
+
+                while (!future.isFinished()) {
+                    progress.setValue(installed_blocks +
+                                      std::min(copied_blocks.load(), file_blocks));
+                    QCoreApplication::processEvents();
+                    cancel_requested = progress.wasCanceled();
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
                 }
-                return false;
-            };
-            future = QtConcurrent::run([this, &file, progress_callback] {
-                return ContentManager::InstallNSP(*system, *vfs, file.toStdString(),
-                                                  progress_callback);
-            });
 
-            while (!future.isFinished()) {
-                QCoreApplication::processEvents();
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                result = future.result();
+            } else {
+                result = InstallNCA(file, progress);
             }
-
-            result = future.result();
-
-        } else {
-            result = InstallNCA(file);
+        } catch (const std::exception& e) {
+            LOG_ERROR(Frontend, "Installing {} failed: {}", file.toStdString(), e.what());
         }
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        installed_blocks += file_blocks;
+        progress.setValue(installed_blocks);
 
         switch (result) {
         case ContentManager::InstallResult::Success:
@@ -4147,7 +4169,7 @@ void GMainWindow::OnMenuInstallToNAND() {
         --remaining;
     }
 
-    install_progress->close();
+    progress.hide();
 
     if (detected_base_install) {
         QMessageBox::warning(
@@ -4165,7 +4187,10 @@ void GMainWindow::OnMenuInstallToNAND() {
         (failed_files.isEmpty() ? QString{}
                                 : tr("%n file(s) failed to install\n", "", failed_files.size()));
 
-    QMessageBox::information(this, tr("Install Results"), install_results);
+    QMessageBox results_box(QMessageBox::Information, tr("Install Results"), install_results,
+                            QMessageBox::Ok, this);
+    results_box.setDetailedText(failed_files.join(QLatin1Char('\n')));
+    results_box.exec();
     Common::FS::RemoveDirRecursively(Common::FS::GetCitronPath(Common::FS::CitronPath::CacheDir) /
                                      "game_list");
     game_list->PopulateAsync(UISettings::values.game_dirs);
@@ -4386,7 +4411,8 @@ void GMainWindow::OnMenuTrimXCI() {
     }
 }
 
-ContentManager::InstallResult GMainWindow::InstallNCA(const QString& filename) {
+ContentManager::InstallResult GMainWindow::InstallNCA(const QString& filename,
+                                                      QProgressDialog& progress) {
     const QStringList tt_options{tr("System Application"),
                                  tr("System Archive"),
                                  tr("System Application Update"),
@@ -4421,12 +4447,9 @@ ContentManager::InstallResult GMainWindow::InstallNCA(const QString& filename) {
     auto* registered_cache = is_application ? fs_controller.GetUserNANDContents()
                                             : fs_controller.GetSystemNANDContents();
 
-    const auto progress_callback = [this](size_t size, size_t progress) {
-        emit UpdateInstallProgress();
-        if (install_progress->wasCanceled()) {
-            return true;
-        }
-        return false;
+    const auto progress_callback = [&progress](size_t, size_t) {
+        progress.setValue(progress.value() + 1);
+        return progress.wasCanceled();
     };
     return ContentManager::InstallNCA(*vfs, filename.toStdString(), *registered_cache,
                                       static_cast<FileSys::TitleType>(index), progress_callback);
@@ -6580,8 +6603,11 @@ bool GMainWindow::SelectRomFSDumpTarget(const FileSys::ContentProvider& installe
                                      FileSys::ContentRecordType record_type) {
         const auto entries = installed.ListEntriesFilter(title_type, record_type);
         for (const auto& entry : entries) {
-            if (FileSys::GetBaseTitleID(entry.title_id) == program_id &&
-                installed.GetEntry(entry)->GetStatus() == Loader::ResultStatus::Success) {
+            if (FileSys::GetBaseTitleID(entry.title_id) != program_id) {
+                continue;
+            }
+            const auto nca = installed.GetEntry(entry);
+            if (nca != nullptr && nca->GetStatus() == Loader::ResultStatus::Success) {
                 available_title_ids.insert({entry.title_id, title_type, record_type});
             }
         }
@@ -7408,8 +7434,7 @@ int main(int argc, char* argv[]) {
 #endif
 
 #ifdef CITRON_USE_AUTO_UPDATER
-    std::filesystem::path app_dir =
-        std::filesystem::path(QCoreApplication::applicationDirPath().toStdString());
+    const std::filesystem::path app_dir = QCoreApplication::applicationDirPath().toStdU16String();
 
 #ifdef _WIN32
     std::filesystem::path update_result_path = app_dir / "update_result.txt";
@@ -7436,18 +7461,19 @@ int main(int argc, char* argv[]) {
         if (status == "SUCCESS" && !UISettings::values.updater_enable_backups.GetValue()) {
             // The helper always keeps a copy so a failed update can roll back; drop it once the
             // update has succeeded if the user doesn't want backups.
-            const std::filesystem::path backup_path = backup_dir;
+            const std::filesystem::path backup_path =
+                QString::fromStdString(backup_dir).toStdU16String();
             std::error_code ec;
             if (backup_path.filename().string().starts_with("backup_") &&
                 backup_path.parent_path().filename() == "backup") {
                 std::filesystem::remove_all(backup_path, ec);
             }
             QMessageBox::information(nullptr, QObject::tr("Update Applied"),
-                                     QObject::tr("Citron Neo has been updated successfully!"));
+                                     QObject::tr("Citron has been updated successfully!"));
         } else if (status == "SUCCESS") {
             QMessageBox::information(
                 nullptr, QObject::tr("Update Applied"),
-                QObject::tr("Citron Neo has been updated successfully!\n\n"
+                QObject::tr("Citron has been updated successfully!\n\n"
                             "Your previous version was backed up to:\n%1")
                     .arg(QString::fromStdString(backup_dir)));
         } else if (!status.empty()) {

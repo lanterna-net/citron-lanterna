@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QDialog>
+#include <functional>
 #include <memory>
 #include "citron/updater/updater_service.h"
 
@@ -28,6 +29,8 @@ namespace Updater {
         ~UpdaterDialog() override;
 
         void CheckForUpdates();
+        // Stays hidden unless there is an update and may_show() agrees; deletes itself otherwise.
+        void CheckForUpdatesSilently(std::function<bool()> may_show);
 
     private slots:
         void OnUpdateCheckCompleted(bool has_update, const Updater::UpdateInfo& update_info);

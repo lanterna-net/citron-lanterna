@@ -381,6 +381,7 @@ static std::optional<NcaID> CheckMapForContentRecord(const std::map<u64, CNMT>& 
 
 std::optional<NcaID> RegisteredCache::GetNcaIDFromMetadata(u64 title_id,
                                                            ContentRecordType type) const {
+    std::shared_lock lock{meta_mutex};
     if (type == ContentRecordType::Meta && meta_id.find(title_id) != meta_id.end())
         return meta_id.at(title_id);
 
@@ -541,6 +542,7 @@ void RegisteredCache::Refresh() {
     ProcessFiles(ids, new_meta, new_meta_id);
     AccumulateCitronMeta(new_citron_meta);
 
+    std::unique_lock lock{meta_mutex};
     meta.swap(new_meta);
     meta_id.swap(new_meta_id);
     citron_meta.swap(new_citron_meta);
@@ -567,6 +569,7 @@ VirtualFile RegisteredCache::GetEntryUnparsed(u64 title_id, ContentRecordType ty
 }
 
 std::optional<u32> RegisteredCache::GetEntryVersion(u64 title_id) const {
+    std::shared_lock lock{meta_mutex};
     const auto meta_iter = meta.find(title_id);
     if (meta_iter != meta.cend()) {
         return meta_iter->second.GetTitleVersion();
@@ -596,6 +599,7 @@ template <typename T>
 void RegisteredCache::IterateAllMetadata(
     std::vector<T>& out, std::function<T(const CNMT&, const ContentRecord&)> proc,
     std::function<bool(const CNMT&, const ContentRecord&)> filter) const {
+    std::shared_lock lock{meta_mutex};
     for (const auto& kv : meta) {
         const auto& cnmt = kv.second;
         if (filter(cnmt, EMPTY_META_CONTENT_RECORD))
@@ -840,7 +844,7 @@ bool RegisteredCache::RemoveExistingEntry(u64 title_id) const {
     for (u8 i = 0; i < 0x10; i++) {
         const auto meta_dir = dir->CreateDirectoryRelative("citron_meta");
         const auto filename = GetCNMTName(TitleType::Update, title_id + i);
-        if (meta_dir->GetFile(filename)) {
+        if (meta_dir != nullptr && meta_dir->GetFile(filename)) {
             removed_data |= meta_dir->DeleteFile(filename);
         }
     }
@@ -876,11 +880,12 @@ InstallResult RegisteredCache::RawInstallNCA(const NCA& nca, const VfsCopyFuncti
 
     if (GetFileAtID(id) != nullptr) {
         LOG_WARNING(Loader, "Overwriting existing NCA...");
-        VirtualDir c_dir;
-        {
-            c_dir = dir->GetFileRelative(path)->GetContainingDirectory();
+        // GetFileAtID also finds NCAs stored under another name or split inside a folder.
+        if (const auto existing = dir->GetFileRelative(path)) {
+            existing->GetContainingDirectory()->DeleteFile(Common::FS::GetFilename(path));
+        } else if (dir->GetDirectoryRelative(path) != nullptr) {
+            dir->DeleteSubdirectoryRecursive(path);
         }
-        c_dir->DeleteFile(Common::FS::GetFilename(path));
     }
 
     auto out = dir->CreateFileRelative(path);
@@ -894,9 +899,15 @@ InstallResult RegisteredCache::RawInstallNCA(const NCA& nca, const VfsCopyFuncti
 bool RegisteredCache::RawInstallCitronMeta(const CNMT& cnmt) {
     // Reasoning behind this method can be found in the comment for InstallEntry, NCA overload.
     const auto meta_dir = dir->CreateDirectoryRelative("citron_meta");
+    if (meta_dir == nullptr) {
+        return false;
+    }
     const auto filename = GetCNMTName(cnmt.GetType(), cnmt.GetTitleID());
     if (meta_dir->GetFile(filename) == nullptr) {
         auto out = meta_dir->CreateFile(filename);
+        if (out == nullptr) {
+            return false;
+        }
         const auto buffer = cnmt.Serialize();
         out->Resize(buffer.size());
         out->WriteBytes(buffer);
@@ -912,6 +923,7 @@ bool RegisteredCache::RawInstallCitronMeta(const CNMT& cnmt) {
         }
     }
     Refresh();
+    std::shared_lock lock{meta_mutex};
     return std::find_if(citron_meta.begin(), citron_meta.end(),
                         [&cnmt](const std::pair<u64, CNMT>& kv) {
                             return kv.second.GetTitleID() == cnmt.GetTitleID();

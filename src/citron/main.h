@@ -207,7 +207,6 @@ signals:
     void EmulationStopping();
     void UpdateThemedIcons();
     void themeChanged();
-    void UpdateInstallProgress();
     void AmiiboSettingsFinished(bool is_success, const std::string& name);
     void ControllerSelectorReconfigureFinished(bool is_success);
     void ErrorDisplayFinished();
@@ -250,7 +249,6 @@ public slots:
     void WebBrowserRequestExit();
     void OnAppFocusStateChanged(Qt::ApplicationState state);
     void OnTasStateChanged();
-    void IncrementInstallProgress();
 
 private:
     void LinkActionShortcut(QAction* action, const QString& action_name,
@@ -409,7 +407,7 @@ private:
     void RemoveCacheStorage(u64 program_id);
     bool SelectRomFSDumpTarget(const FileSys::ContentProvider&, u64 program_id,
                                u64* selected_title_id, u8* selected_content_record_type);
-    ContentManager::InstallResult InstallNCA(const QString& filename);
+    ContentManager::InstallResult InstallNCA(const QString& filename, QProgressDialog& progress);
     void MigrateConfigFiles();
     void UpdateWindowTitle(std::string_view title_name = {}, std::string_view title_version = {},
                            std::string_view gpu_vendor = {});
@@ -553,7 +551,6 @@ private:
     QStringList default_theme_paths;
     HotkeyRegistry hotkey_registry;
     QTranslator translator;
-    QProgressDialog* install_progress;
     QString last_filename_booted;
     QtAmiiboSettingsDialog* cabinet_applet = nullptr;
     QtControllerSelectorDialog* controller_applet = nullptr;

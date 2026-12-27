@@ -40,8 +40,8 @@ static std::vector<u64> AccumulateAOCTitleIDs(Core::System& system) {
     const auto list =
         rcu.ListEntriesFilter(FileSys::TitleType::AOC, FileSys::ContentRecordType::Data);
     for (const auto& entry : list) {
-        if (rcu.GetEntry(entry.title_id, FileSys::ContentRecordType::Data)->GetStatus() ==
-            Loader::ResultStatus::Success) {
+        const auto nca = rcu.GetEntry(entry.title_id, FileSys::ContentRecordType::Data);
+        if (nca != nullptr && nca->GetStatus() == Loader::ResultStatus::Success) {
             add_on_content.push_back(entry.title_id);
         }
     }

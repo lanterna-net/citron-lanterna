@@ -39,7 +39,7 @@ QString FormatDateTimeString(const std::string& iso_string) {
 QString FormatChangelog(const std::string& raw_changelog) {
     QString changelog = QString::fromStdString(raw_changelog);
     // Point to GitHub instead of the old Forgejo site
-    const QString base_commit_url = QStringLiteral("https://github.com/citron-neo/emulator/commit/");
+    const QString base_commit_url = QStringLiteral("https://github.com/lanterna-net/citron-lanterna/commit/");
 
     QRegularExpression regex(QStringLiteral("\\[\\`([0-9a-fA-F]{7,40})\\`\\]\\(.*?\\)"));
     QString replacement = QStringLiteral("[`\\1`](%1\\1)").arg(base_commit_url);
@@ -110,6 +110,26 @@ UpdaterDialog::~UpdaterDialog() {
 void UpdaterDialog::CheckForUpdates() {
     ShowCheckingState();
     updater_service->CheckForUpdates();
+}
+
+void UpdaterDialog::CheckForUpdatesSilently(std::function<bool()> may_show) {
+    // Connected after the dialog's own handlers, so the page is ready by the time it shows.
+    connect(updater_service, &Updater::UpdaterService::UpdateCheckCompleted, this,
+            [this, may_show = std::move(may_show)](bool has_update, const Updater::UpdateInfo&) {
+                if (has_update && may_show()) {
+                    // Installing the update closes Citron, so don't let a game start meanwhile.
+                    setWindowModality(Qt::WindowModal);
+                    show();
+                } else {
+                    deleteLater();
+                }
+            });
+    connect(updater_service, &Updater::UpdaterService::UpdateError, this, [this] {
+        if (isHidden()) {
+            deleteLater();
+        }
+    });
+    CheckForUpdates();
 }
 
 void UpdaterDialog::OnUpdateCheckCompleted(bool has_update,
@@ -308,7 +328,7 @@ void UpdaterDialog::ShowCheckingState() {
 void UpdaterDialog::ShowNoUpdateState(const Updater::UpdateInfo& update_info) {
     current_state = State::NoUpdate;
     ui->titleLabel->setText(QStringLiteral("No updates available"));
-    ui->statusLabel->setText(QStringLiteral("You are running the latest version of Citron Neo."));
+    ui->statusLabel->setText(QStringLiteral("You are running the latest version of Citron."));
     ui->updateInfoGroup->setVisible(true);
 
     ui->latestVersionValue->setText(QString::fromStdString(update_info.version));
@@ -341,7 +361,7 @@ void UpdaterDialog::ShowUpdateAvailableState() {
     current_state = State::UpdateAvailable;
     ui->titleLabel->setText(QStringLiteral("Update available"));
     ui->statusLabel->setText(
-        QStringLiteral("A new version of Citron Neo is available for download."));
+        QStringLiteral("A new version of Citron is available for download."));
     ui->latestVersionValue->setText(QString::fromStdString(current_update_info.version));
 
     ui->releaseDateValue->setText(FormatDateTimeString(current_update_info.release_date));
@@ -440,12 +460,12 @@ void UpdaterDialog::ShowCompletedState() {
     ui->titleLabel->setText(QStringLiteral("Update ready!"));
     if (UISettings::values.updater_enable_backups.GetValue()) {
         ui->statusLabel->setText(
-            QStringLiteral("Citron Neo will now restart to apply the update.\n\n"
+            QStringLiteral("Citron will now restart to apply the update.\n\n"
                            "Your current version is being backed up to:\n%1")
-                .arg(QString::fromStdString(updater_service->GetPendingBackupPath().string())));
+                .arg(QString::fromStdU16String(updater_service->GetPendingBackupPath().u16string())));
     } else {
         ui->statusLabel->setText(
-            QStringLiteral("Citron Neo will now restart to apply the update."));
+            QStringLiteral("Citron will now restart to apply the update."));
     }
     ui->progressGroup->setVisible(false);
     ui->downloadButton->setVisible(false);
@@ -472,7 +492,7 @@ void UpdaterDialog::ShowCompletedState() {
 
     QString status_message =
         QStringLiteral("The update has been downloaded and prepared successfully. "
-                       "The update will be applied when you restart Citron Neo.");
+                       "The update will be applied when you restart Citron.");
 
     QByteArray appimage_path_env = qgetenv("APPIMAGE");
     // Only show backup information if backups are enabled and we're in an AppImage.
