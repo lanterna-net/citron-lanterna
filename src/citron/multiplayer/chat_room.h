@@ -99,7 +99,7 @@ private:
     static constexpr size_t MAX_MESSAGES_PER_INTERVAL = 3;
 
     std::unique_ptr<Ui::ChatRoom> ui;
-    Network::RoomNetwork* room_network;
+    Network::RoomNetwork* room_network = nullptr;
     Network::RoomMember::CallbackHandle<Network::ChatEntry> callback_handle_chat;
     Network::RoomMember::CallbackHandle<Network::StatusMessageEntry> callback_handle_status_message;
 
