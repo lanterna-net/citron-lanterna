@@ -4099,20 +4099,20 @@ void GMainWindow::OnMenuInstallToNAND() {
     game_list->CancelPopulation();
 
     // Modal, so no game can be started and the list can't be reloaded halfway through.
-    QProgressDialog progress(QString{}, tr("Cancel"), 0, total_size, this);
-    progress.setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
-    progress.setWindowModality(Qt::WindowModal);
-    progress.setAutoReset(false);
-    progress.setFixedWidth(installDialog.GetMinimumWidth() + 40);
-    progress.show();
+    auto progress = std::make_unique<QProgressDialog>(QString{}, tr("Cancel"), 0, total_size, this);
+    progress->setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
+    progress->setWindowModality(Qt::WindowModal);
+    progress->setAutoReset(false);
+    progress->setFixedWidth(installDialog.GetMinimumWidth() + 40);
+    progress->show();
 
     int installed_blocks = 0;
     for (const QString& file : files) {
-        if (progress.wasCanceled()) {
+        if (progress->wasCanceled()) {
             break;
         }
-        progress.setWindowTitle(tr("%n file(s) remaining", "", remaining));
-        progress.setLabelText(tr("Installing file \"%1\"...").arg(QFileInfo(file).fileName()));
+        progress->setWindowTitle(tr("%n file(s) remaining", "", remaining));
+        progress->setLabelText(tr("Installing file \"%1\"...").arg(QFileInfo(file).fileName()));
 
         const int file_blocks = size_in_blocks(file);
         auto result = ContentManager::InstallResult::Failure;
@@ -4132,23 +4132,23 @@ void GMainWindow::OnMenuInstallToNAND() {
                 });
 
                 while (!future.isFinished()) {
-                    progress.setValue(installed_blocks +
-                                      std::min(copied_blocks.load(), file_blocks));
+                    progress->setValue(installed_blocks +
+                                       std::min(copied_blocks.load(), file_blocks));
                     QCoreApplication::processEvents();
-                    cancel_requested = progress.wasCanceled();
+                    cancel_requested = progress->wasCanceled();
                     std::this_thread::sleep_for(std::chrono::milliseconds(5));
                 }
 
                 result = future.result();
             } else {
-                result = InstallNCA(file, progress);
+                result = InstallNCA(file, *progress);
             }
         } catch (const std::exception& e) {
             LOG_ERROR(Frontend, "Installing {} failed: {}", file.toStdString(), e.what());
         }
 
         installed_blocks += file_blocks;
-        progress.setValue(installed_blocks);
+        progress->setValue(installed_blocks);
 
         switch (result) {
         case ContentManager::InstallResult::Success:
@@ -4169,7 +4169,8 @@ void GMainWindow::OnMenuInstallToNAND() {
         --remaining;
     }
 
-    progress.hide();
+    // Not just hidden: QProgressDialog's own timer would show it again on top of the results.
+    progress.reset();
 
     if (detected_base_install) {
         QMessageBox::warning(
